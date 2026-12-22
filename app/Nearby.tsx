@@ -17,6 +17,7 @@ export default function Nearby({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const towns = useStore((s) => s.towns);
+  const index = useStore((s) => s.index)!;
   const [error, setError] = useState(false);
   useEffect(() => {
     let map: Map;
@@ -70,12 +71,12 @@ export default function Nearby({
           data: {
             type: "FeatureCollection",
             features: towns
-              .filter((t) => !/^\d/.test(t[0]))
-              .map(([name, id, x, y]) => ({
-                type: "Feature",
-                geometry: { type: "Point", coordinates: [x, y] },
-                properties: { name, id },
-              })),
+              .map(([name, , x, y], i) => ({
+                type: "Feature" as const,
+                geometry: { type: "Point" as const, coordinates: [x, y] },
+                properties: { name, id: index.idAt(i) },
+              }))
+              .filter((f) => f.properties.id.startsWith("t")),
           },
         });
         map.addLayer({
@@ -106,8 +107,8 @@ export default function Nearby({
           const id = map.queryRenderedFeatures(e.point, {
             layers: ["score", "dots", "labels"],
           })[0]?.properties.id;
-          if (id && results.has(id)) {
-            openPlace(results.get(id)!.place);
+          if (id && index.has(id)) {
+            openPlace(index.get(id));
             close();
           }
         });
@@ -116,11 +117,11 @@ export default function Nearby({
       requestAnimationFrame(() => setError(true));
     }
     return () => map?.remove();
-  }, [atlas, results, focus, towns, close]);
+  }, [atlas, results, focus, towns, close, index]);
   return (
     <>
       <h2>Near {focus.name}</h2>
-      <p>Town labels · Select a county for its score.</p>
+      <p>Select a town label for its scorecard. Colors show county scores.</p>
       {error ? (
         <p>This view needs WebGL. Use the main map or city search instead.</p>
       ) : (

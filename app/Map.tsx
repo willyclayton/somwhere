@@ -159,7 +159,8 @@ function setup(
       );
       ctx.fill(d);
       ctx.stroke(d);
-      if (selected === id) selectedPath = d;
+      if ((results.get(selected)?.place.parent ?? selected) === id)
+        selectedPath = d;
     }
     ctx.strokeStyle = "rgba(255,255,255,.96)";
     ctx.lineWidth = Math.min(2.6, 1.05 + 0.45 * k) / k;
@@ -194,6 +195,25 @@ function setup(
       return true;
     }
     markers = [];
+    const picked = results.get(selected)?.place;
+    if (picked?.parent) {
+      const [u, v] = current.apply(coords(picked));
+      ctx.beginPath();
+      ctx.arc(u, v, 7, 0, Math.PI * 2);
+      ctx.fillStyle = "#073e31";
+      ctx.fill();
+      ctx.strokeStyle = "white";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      free(u, v, 26, 24);
+      ctx.font = 'bold 13px "Inter Variable",sans-serif';
+      ctx.lineWidth = 3;
+      ctx.strokeText(picked.name, u, v - 19);
+      ctx.fillText(picked.name, u, v - 19);
+      taken.push([u, v - 19, ctx.measureText(picked.name).width + 18, 25]);
+      markers.push({ x: u, y: v, id: picked.id });
+    }
+
     if (show && layer === "match") {
       pins.slice(0, 5).forEach(({ place }, i) => {
         const [x, y] = current.apply(coords(place));
@@ -276,8 +296,8 @@ function setup(
     ))
       label(name, projection([lng, lat])!);
     if (k > 4)
-      for (const { place } of results.values())
-        label(place.name, coords(place), true);
+      for (const place of useStore.getState().places)
+        if (place.id !== picked?.parent) label(place.name, coords(place), true);
   }
   function hit(x: number, y: number, ignorePins = false) {
     const pin = markers.find((p) => Math.hypot(p.x - x, p.y - y) < 16);
@@ -478,7 +498,7 @@ export default function MapView({ atlas, results, pins }: Data) {
           onClick={() => toggle(!menu)}
         >
           <Layers size={17} />
-          {layer === "match" ? "Overall match" : metrics[layer][0]}
+          {layer === "match" ? "County match" : metrics[layer][0]}
           <ChevronDown size={15} />
         </button>
         {menu && (

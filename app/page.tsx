@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import {
@@ -33,12 +33,13 @@ import {
   shareUrl,
   type Town,
 } from "./store";
+import { buildIndex, kind, levelName } from "./local";
 import MapView from "./Map";
 import Preferences from "./Preferences";
 import Results, { Save } from "./Results";
 const Nearby = dynamic(() => import("./Nearby"), { ssr: false });
 function SearchBar() {
-  const { places, towns } = useStore();
+  const { places, towns, index } = useStore();
   const [query, set] = useState(""),
     [focus, show] = useState(false),
     [idx, select] = useState(0);
@@ -66,19 +67,23 @@ function SearchBar() {
         (p.name + " " + p.state + " " + p.region).toLowerCase().includes(q) ||
         p.id === q,
     );
-    const entries: { p: Place; title: string; x: number; y: number }[] = [];
-    for (const [name, id, x, y] of towns) {
+    const found: string[] = [];
+    for (const [i, [name, id]] of towns.entries()) {
       const p = lookup.get(id)!;
       if (
         name.toLowerCase().startsWith(q.split(" ")[0]) &&
         ((name + " " + p.state).toLowerCase().startsWith(q) ||
           (name + " " + p.region).toLowerCase().startsWith(q))
       )
-        entries.push({ p, title: name, x, y });
+        found.push(index!.idAt(i));
     }
-    entries.sort(
-      (a, b) => a.title.length - b.title.length || b.p.pop! - a.p.pop!,
-    );
+    const entries = found
+      .sort(index?.byPop)
+      .slice(0, 8)
+      .map((id) => {
+        const p = index!.get(id);
+        return { p, title: p.name, x: p.x, y: p.y };
+      });
     const options = counties
       .sort(
         (a, b) =>
@@ -90,7 +95,7 @@ function SearchBar() {
       0,
       8,
     );
-  }, [query, lookup, places, towns]);
+  }, [query, lookup, places, towns, index]);
   function choose(item: (typeof options)[number]) {
     if (item) {
       openPlace(item.p, item.x, item.y);
@@ -152,7 +157,7 @@ function SearchBar() {
               <span>
                 {title}, {p.state}
                 <small>
-                  {title === p.name ? p.region : p.name + " · county score"}
+                  {levelName[kind(p.id)]} · {p.countyName ?? p.region}
                 </small>
               </span>
             </button>
@@ -174,8 +179,9 @@ function About() {
     <div className="about">
       <h2>How Somewhere works</h2>
       <p>
-        Find where you belong. Set your goals, then use the sliders icon next to
-        each metric to change its importance or make it a dealbreaker.
+        Find where you belong. Use the switches to choose priorities. Select a
+        priority to change its goal or importance, or to make it a dealbreaker.
+        Open any result for its scorecard.
       </p>
       <h4>Match score</h4>
       <p>
@@ -194,7 +200,8 @@ function About() {
       <p>
         Importance sets a weight from 0 to 4. We average available scores by
         weight. Home and rent share the larger of their two weights, split
-        proportionally. So do population and density.
+        proportionally. The same rule applies to population and density, winter
+        low and severity, and airport distance and nonstop flights.
       </p>
       <p>
         Coverage is the share of enabled weight with data. Only complete matches
@@ -202,52 +209,90 @@ function About() {
         means missing data, narrow means fewer than three metrics, and broad
         means three or more.
       </p>
-      <h4>Data sources</h4>
+      <h4>Reading the map</h4>
       <p>
-        <a href="https://www.census.gov/programs-surveys/acs">
-          US Census Bureau
-        </a>{" "}
-        · 2019–23 ACS five-year county estimates, 2023 cartographic boundaries
-        and Gazetteer. ZIP areas and places use representative points and show
-        county scores. Boundaries are generalized.
+        Colors show county scores. Pins follow the selected list. Towns include
+        Census-designated places. A ZIP area approximates a postal ZIP code.
+        Town and ZIP rankings start at 10,000 residents to limit small-sample
+        noise. Search also includes smaller places.
+      </p>
+      <h4>Local data</h4>
+      <p>
+        2019–23 Census ACS for housing, population and commuting. Transit blends
+        the share of workers using transit with 2024 FTA weekend vehicle hours
+        in the surrounding urban area on services running until at least 10 pm
+        on weekdays. Unverified schedules get no service bonus. Check individual
+        stop schedules.
       </p>
       <p>
-        <a href="https://www.ncei.noaa.gov/pub/data/cirs/climdiv/">
-          NOAA nClimDiv
-        </a>{" "}
-        · 1991–2020 county averages. Unmatched areas are blank.{" "}
-        <a href="https://ourairports.com/data/">OurAirports</a> · December 2026.
-        Straight-line distance, not travel time. Base geography by{" "}
-        <a href="https://www.naturalearthdata.com/">Natural Earth</a>.
+        NOAA 1991–2020 normals from nearby stations for winter and mild days.
+        Monthly charts, summer highs, winter lows and precipitation use the
+        representative county. Dining and social options use 2023 County
+        Business Patterns. Election results use the state’s 2024 FEC totals.
       </p>
-      <h4>Planned</h4>
       <p>
-        Tract scoring, walkability, recreation, local amenities, political
-        results and natural hazards.
+        All distances are straight lines from a representative point.
+        OurAirports and July 2025 BTS flights cover domestic connectivity.
+        Federal recreation listings omit many local trails and parks. Sports use
+        selected US team markets, not venue entrances. Base geography by Natural
+        Earth and Census.
+      </p>
+      <p>
+        <a href="https://github.com/willyclayton/somwhere/blob/main/data/README.md">
+          Sources and limitations
+        </a>
       </p>
     </div>
   );
 }
 function Table({ rows, close }: { rows: Result[]; close: () => void }) {
   const [count, set] = useState(80);
+  const { diverse, prefs, level } = useStore();
+  const ordered = [
+    ...keys.filter((k) => prefs[k].weight),
+    ...keys.filter((k) => !prefs[k].weight),
+  ];
   return (
     <>
-      <h2>All matches</h2>
+      <h2>{levelName[level]} matches</h2>
+      <div className="qualifiers">
+        <span>
+          {rows.length.toLocaleString("en-US")} matches · Select a row for its
+          scorecard
+        </span>
+        <label>
+          <input
+            type="checkbox"
+            checked={diverse}
+            onChange={() => update({ diverse: !diverse })}
+          />{" "}
+          One per state
+        </label>
+      </div>
       <div className="tablewrap">
         <table>
           <thead>
             <tr>
-              <th>County</th>
+              <th>Place</th>
               <th>Match</th>
-              {keys.map((k) => (
+              <th>Save</th>
+              {ordered.map((k) => (
                 <th key={k}>{metrics[k][0]}</th>
               ))}
-              <th>Save</th>
             </tr>
           </thead>
           <tbody>
             {rows.slice(0, count).map(({ place: p, score }) => (
-              <tr key={p.id}>
+              <tr
+                key={p.id}
+                className="selectPlace"
+                onClick={(e) => {
+                  if (!(e.target as Element).closest("button")) {
+                    openPlace(p);
+                    close();
+                  }
+                }}
+              >
                 <td>
                   <button
                     onClick={() => {
@@ -259,12 +304,12 @@ function Table({ rows, close }: { rows: Result[]; close: () => void }) {
                   </button>
                 </td>
                 <td>{score}%</td>
-                {keys.map((k) => (
-                  <td key={k}>{format(k, p[k])}</td>
-                ))}
                 <td>
                   <Save id={p.id} />
                 </td>
+                {ordered.map((k) => (
+                  <td key={k}>{format(k, p[k])}</td>
+                ))}
               </tr>
             ))}
           </tbody>
@@ -286,11 +331,21 @@ async function json(file: string) {
   if (!response.ok) throw Error(file);
   return response.json();
 }
+async function loadFacts() {
+  const response = await fetch(process.env.NEXT_PUBLIC_ASSETS + "/places.bin");
+  if (!response.ok || !response.body) throw Error("Scorecard download failed");
+  return new Response(
+    response.body.pipeThrough(new DecompressionStream("gzip")),
+  ).json();
+}
 export default function Home() {
   const [atlas, load] = useState<Atlas>(),
     [error, fail] = useState(false);
   const {
     places,
+    index,
+    level,
+    selected,
     prefs,
     sort,
     diverse,
@@ -310,7 +365,16 @@ export default function Home() {
       new URLSearchParams(location.search).get("p") ?? "",
     );
     if (shared) {
-      update({ prefs: shared });
+      const params = new URLSearchParams(location.search);
+      const view = params.get("view");
+      update({
+        prefs: shared,
+        level:
+          view === "town" || view === "zip" || view === "county"
+            ? view
+            : "county",
+        diverse: params.get("diverse") === "1",
+      });
       history.replaceState(null, "", location.pathname);
     }
     const media = matchMedia("(max-width: 960px)");
@@ -319,17 +383,24 @@ export default function Home() {
     }
     layout();
     media.addEventListener("change", layout);
-    Promise.all([json("counties"), json("us")])
-      .then(([places, data]) => {
-        if (!mounted) return;
-        update({ places });
-        load(prepare(data));
-        json("search")
-          .then((towns: Town[]) => update({ towns }))
-          .catch(() =>
-            update({ toast: "City index unavailable. Search by county." }),
-          );
-      })
+    Promise.all([json("counties"), json("us"), json("search"), loadFacts()])
+      .then(
+        ([counties, data, towns, bundle]: [
+          Place[],
+          Parameters<typeof prepare>[0],
+          Town[],
+          Awaited<ReturnType<typeof loadFacts>>,
+        ]) => {
+          if (!mounted) return;
+          const index = buildIndex(counties, towns, bundle);
+          update({
+            index,
+            towns,
+            places: counties.map((p) => index.get(p.id)),
+          });
+          load(prepare(data));
+        },
+      )
       .catch(() => fail(true));
     return () => {
       mounted = false;
@@ -345,16 +416,30 @@ export default function Home() {
     if (modal) dialog.current?.showModal();
     else dialog.current?.close();
   }, [modal]);
-  const results = useMemo(
-    () => new Map(places.map((p) => [p.id, evaluate(p, prefs)])),
-    [places, prefs],
-  );
+  const ranked = useMemo(() => {
+    const results = new Map(places.map((p) => [p.id, evaluate(p, prefs)]));
+    if (!index) return { results, candidates: [] };
+    const candidates = index.eligible[level].map((id) => {
+      if (!results.has(id)) results.set(id, evaluate(index.get(id), prefs));
+      return results.get(id)!;
+    });
+    return { results, candidates };
+  }, [index, level, places, prefs]);
   const list = useMemo(
-    () => rank([...results.values()], sort, diverse),
-    [results, sort, diverse],
+    () => rank(ranked.candidates, sort, diverse),
+    [ranked, sort, diverse],
   );
+  const results = useMemo(() => {
+    const extras = [selected, ...saved].filter(
+      (id) => index?.has(id) && !ranked.results.has(id),
+    );
+    if (!extras.length) return ranked.results;
+    const all = new Map(ranked.results);
+    for (const id of extras) all.set(id, evaluate(index!.get(id), prefs));
+    return all;
+  }, [index, ranked, prefs, saved, selected]);
   const about = () => show("about");
-  const close = () => show("");
+  const close = useCallback(() => show(""), []);
   return (
     <main
       className={
@@ -416,7 +501,7 @@ export default function Home() {
                 Map unavailable · Retry
               </button>
             ) : (
-              "Loading US counties…"
+              "Loading towns, ZIP areas and counties…"
             )}
           </div>
         )}
@@ -445,6 +530,11 @@ export default function Home() {
         }
         aria-label="Results"
       >
+        {!atlas && !error && (
+          <div className="loading" role="status">
+            Scoring places…
+          </div>
+        )}
         {atlas && (
           <Results
             list={list}

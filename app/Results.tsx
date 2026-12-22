@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo, useCallback } from "react";
 import {
   Bookmark,
   House,
@@ -8,13 +8,22 @@ import {
   ArrowDownWideNarrow,
   ChevronRight,
   ArrowLeft,
-  Plane,
-  Sun,
-  UsersRound,
+  ChevronDown,
   Map as MapIcon,
 } from "lucide-react";
 import { coords, type Atlas } from "./geo";
-import { format, metrics, keys, type Result, type Place } from "./score";
+import { kind, levelName, evidence, type Level } from "./local";
+import {
+  evaluate,
+  descending,
+  goal,
+  type Key,
+  format,
+  metrics,
+  keys,
+  type Result,
+  type Place,
+} from "./score";
 import { useStore, openPlace, narrow, update, type Layer } from "./store";
 
 export function Save({ id }: { id: string }) {
@@ -22,8 +31,8 @@ export function Save({ id }: { id: string }) {
     save = useStore((s) => s.save);
   return (
     <button
-      title={saved ? "Remove bookmark" : "Save county"}
-      aria-label={saved ? "Remove bookmark" : "Save county"}
+      title={saved ? "Remove bookmark" : "Save place"}
+      aria-label={saved ? "Remove bookmark" : "Save place"}
       aria-pressed={saved}
       className="icon save"
       onClick={() => save(id)}
@@ -33,7 +42,7 @@ export function Save({ id }: { id: string }) {
   );
 }
 function StateIcon({ place, atlas }: { place: Place; atlas: Atlas }) {
-  const { d, view } = atlas.stateShapes[place.id.slice(0, 2)];
+  const { d, view } = atlas.stateShapes[(place.parent ?? place.id).slice(0, 2)];
   const [x, y] = coords(place);
   return (
     <svg aria-hidden viewBox={view} className="stateArt">
@@ -57,28 +66,51 @@ function StateIcon({ place, atlas }: { place: Place; atlas: Atlas }) {
     </svg>
   );
 }
-function matches(r: Result) {
-  const best = r.entries.filter((k) => r.parts[k]! >= 70).slice(0, 3);
-  const worst = r.entries.at(-1);
-  return (
-    <div className="reasons">
-      {best.length > 0 && (
-        <p>
-          <b>Strongest</b> {best.map((k) => metrics[k][0]).join(", ")}
-        </p>
-      )}
-      {worst && r.parts[worst]! < 100 && (
-        <p>
-          <b>Trade-off</b> {metrics[worst][0]} · {Math.round(r.parts[worst]!)}%
-          match
-        </p>
-      )}
-    </div>
-  );
+
+function why(r: Result) {
+  const impact = (k: Key) => r.weights[k]! * (r.parts[k]! - 50);
+  const best = r.entries
+    .filter((k) => r.parts[k]! >= 70)
+    .sort((a, b) => impact(b) - impact(a))
+    .slice(0, 3);
+  const loss = (k: Key) => r.weights[k]! * (100 - r.parts[k]!);
+  const worst = [...r.entries].sort((a, b) => loss(b) - loss(a))[0];
+  return { best, worst: worst && loss(worst) > 0 ? worst : null };
+}
+function highlight(p: Place, k: Key) {
+  switch (k) {
+    case "flights":
+      return p.flights + " nonstop destinations";
+    case "sports":
+      return p.sports + " nearby teams";
+    case "comfortable":
+      return p.comfortable + " mild days";
+    case "outdoors":
+      return p.outdoors + " outdoor activities";
+    case "severity":
+      return p.snow + " in of snow a year";
+    case "transit":
+      return "Transit " + format(k, p[k]);
+    case "mountains":
+      return "Mountains " + format(k, p[k]) + " away";
+    case "home":
+      return format(k, p[k], true) + " median home value";
+    case "rent":
+      return format(k, p[k], true) + " median rent";
+    default:
+      return metrics[k][0] + " " + format(k, p[k], true);
+  }
+}
+function locationHint(p: Place) {
+  const city = p.nearCity;
+  return city && city.miles < 40 && p.parent
+    ? (city.miles < 1 ? "Near " : Math.round(city.miles) + " mi from ") +
+        city.name
+    : (p.countyName ?? p.region);
 }
 function Card({ r, i, atlas }: { r: Result; i: number; atlas: Atlas }) {
   const p = r.place;
-  const [more, toggle] = useState(false);
+  const { best, worst } = why(r);
   return (
     <article>
       <button className="card" onClick={() => openPlace(p)}>
@@ -88,8 +120,10 @@ function Card({ r, i, atlas }: { r: Result; i: number; atlas: Atlas }) {
             {i > 0 && <small>{i}</small>}
           </div>
           <div className="title">
-            <h3>{p.name}</h3>
-            <span>{p.region}</span>
+            <h3>
+              {p.name}, {p.state}
+            </h3>
+            <span>{locationHint(p)}</span>
           </div>
         </div>
         <div className="facts">
@@ -109,34 +143,23 @@ function Card({ r, i, atlas }: { r: Result; i: number; atlas: Atlas }) {
             {format("rent", p.rent)}
           </span>
         </div>
+        <div className="openWhy">
+          <span>
+            {best.length
+              ? "Strong fit · " +
+                highlight(
+                  p,
+                  best.find((k) => k !== "home" && k !== "rent") ?? best[0],
+                )
+              : worst
+                ? "Trade-off · " + metrics[worst][0]
+                : "View scorecard"}
+          </span>
+          <ChevronRight size={15} />
+        </div>
       </button>
       <Save id={p.id} />
-      <button
-        className="more"
-        aria-label={"More about " + p.name}
-        aria-expanded={more}
-        onClick={() => toggle(!more)}
-      >
-        <ChevronDownIcon open={more} />
-      </button>
-      {more && (
-        <div className="extra">
-          <div className="flex gap-2 items-center">
-            <UsersRound size={14} />
-            {format("pop", p.pop, true)}
-            <Sun size={14} />
-            {format("summer", p.summer)} summer · {format("winter", p.winter)}{" "}
-            winter
-          </div>
-          {matches(r)}
-        </div>
-      )}
     </article>
-  );
-}
-function ChevronDownIcon({ open }: { open: boolean }) {
-  return (
-    <ChevronRight size={15} className={open ? "-rotate-90" : "rotate-90"} />
   );
 }
 function Chart({ p }: { p: Place }) {
@@ -178,42 +201,78 @@ function Chart({ p }: { p: Place }) {
     </div>
   );
 }
+
 function Detail({
   r,
   nearby,
   about,
+  position,
+  back,
+  source,
 }: {
+  source: string;
+  back: () => void;
   r: Result;
   nearby: () => void;
   about: () => void;
+  position: number;
 }) {
-  const { prefs } = useStore();
+  const { prefs, index } = useStore();
   const p = r.place;
+  const { best, worst } = why(r);
+  const active = keys
+    .filter((k) => prefs[k].weight)
+    .sort((a, b) => (r.parts[b] ?? -1) - (r.parts[a] ?? -1));
+  const adjacent = useMemo(
+    () => ({ zip: index!.nearby(p, "zip"), town: index!.nearby(p, "town") }),
+    [index, p],
+  );
+  const [view, setView] = useState<"town" | "zip">(
+    kind(p.id) === "zip" ? "town" : "zip",
+  );
+  const others = adjacent[view];
+  const city = p.nearCity;
+  const level = levelName[kind(p.id)];
   return (
     <>
       <div className="head">
         <button
           className="icon"
-          aria-label="Back to matches"
-          onClick={() => update({ panel: "results", selected: "" })}
+          aria-label={
+            source === "saved" ? "Back to saved places" : "Back to matches"
+          }
+          onClick={back}
         >
           <ArrowLeft />
         </button>
-        <h2>County profile</h2>
+        <h2>{level} scorecard</h2>
         <Save id={p.id} />
         <button
           className="icon"
           aria-label="Close profile"
-          onClick={() => update({ right: false, panel: null, selected: "" })}
+          onClick={() =>
+            update({ right: false, panel: null, selected: "", focus: null })
+          }
         >
           <X />
         </button>
       </div>
       <div className="scroll detail" key={p.id}>
-        <h2>{p.name}</h2>
+        <h2>
+          {p.name}, {p.state}
+        </h2>
         <p>
-          {p.region} · {format("pop", p.pop)} residents
+          {p.countyName ?? p.region} · {format("pop", p.pop)} residents
         </p>
+        {city && (
+          <button
+            className="cityLink"
+            onClick={() => openPlace(index!.get(city.id))}
+          >
+            {city.miles} mi from {city.name}, {index!.get(city.id).state}{" "}
+            <ChevronRight size={13} />
+          </button>
+        )}
         <div className="summary">
           <h2>
             {r.fail
@@ -223,70 +282,190 @@ function Detail({
                 : r.score + "% match"}
           </h2>
           <p>
+            {position > 0 ? "#" + position + " in this list · " : ""}
             {Math.round(r.coverage * 100)}% coverage · {r.confidence} confidence
           </p>
-          {r.unverified && <p>Dealbreaker data unavailable</p>}
-          {matches(r)}
+          {r.unverified && <p>Missing data for a dealbreaker</p>}
+          {best.length > 0 && (
+            <p>
+              <b>Strongest fits</b>
+              <br />
+              {best.map((k) => highlight(p, k)).join(" · ")}
+            </p>
+          )}
+          {worst && (
+            <p>
+              <b>Biggest trade-off</b>
+              <br />
+              {metrics[worst][0]} · {format(worst, p[worst])} against a goal of{" "}
+              {goal(worst, prefs[worst])}.
+            </p>
+          )}
+        </div>
+        <div className="localCosts">
+          <div>
+            <House size={14} /> Median home value{" "}
+            <b>{format("home", p.home)}</b>
+          </div>
+          <div>
+            <KeyRound size={14} /> Median rent <b>{format("rent", p.rent)}</b>
+          </div>
         </div>
         <button className="outline" onClick={nearby}>
           <MapIcon size={16} />
           Explore nearby towns
         </button>
-        {[...new Set(keys.map((k) => metrics[k][1]))].map((group) => {
-          const list = keys.filter((k) => metrics[k][1] === group);
-          const active = list.filter((k) => r.parts[k] != null);
-          const weight = active.reduce((sum, k) => sum + prefs[k].weight, 0);
-          return (
-            <section key={group}>
-              <h4>
-                {group}
-                {!!weight && (
-                  <span>
-                    {Math.round(
-                      active.reduce(
-                        (sum, k) => sum + r.parts[k]! * prefs[k].weight,
-                        0,
-                      ) / weight,
-                    )}
-                    %
+        {!!(adjacent.zip.length || adjacent.town.length) && (
+          <button
+            className="jump"
+            onClick={(e) =>
+              e.currentTarget.parentElement
+                ?.querySelector(".adjacent")
+                ?.scrollIntoView({ block: "start" })
+            }
+          >
+            Compare nearby ZIP areas & towns <ChevronDown size={13} />
+          </button>
+        )}
+        <section className="breakdown">
+          <h4>Why it ranks here</h4>
+          <p>Tap a priority for the data and its contribution.</p>
+          {!active.length && <p>Turn on a priority to score this place.</p>}
+          {active.map((k) => {
+            const score = r.parts[k];
+            return (
+              <details key={k}>
+                <summary>
+                  <span className="scoreline">
+                    <b>{metrics[k][0]}</b>
+                    <span>{score == null ? "—" : Math.round(score) + "%"}</span>
+                    <ChevronDown size={13} />
                   </span>
+                  <span className="observed">
+                    {format(k, p[k])} · Goal {goal(k, prefs[k])}
+                  </span>
+                  <span className="grade">
+                    <i
+                      style={{
+                        width: (score ?? 0) + "%",
+                        background:
+                          score == null
+                            ? "transparent"
+                            : score >= 85
+                              ? "#19835e"
+                              : score >= 60
+                                ? "#d29b35"
+                                : "#df7864",
+                      }}
+                    />
+                  </span>
+                  {prefs[k].hard && (
+                    <small>
+                      Dealbreaker{" "}
+                      {score == null
+                        ? "unverified"
+                        : score < 100
+                          ? "failed"
+                          : "met"}
+                    </small>
+                  )}
+                </summary>
+                <p>{evidence(p, k)}</p>
+                <p>{metrics[k][9]}</p>
+                {score != null && (
+                  <p>
+                    <b>
+                      {((r.weights[k]! / r.available) * 100).toFixed(1)}% weight
+                    </b>{" "}
+                    · {((r.weights[k]! * score) / r.available).toFixed(1)}{" "}
+                    points{" "}
+                    {r.fail || r.unverified
+                      ? "before dealbreakers"
+                      : "toward the match"}
+                  </p>
                 )}
-              </h4>
-              {list.map((k) => (
-                <div key={k} title={metrics[k][9]} className="metric">
-                  <div className="flex justify-between">
-                    <span>{metrics[k][0]}</span>
-                    <b>{format(k, p[k])}</b>
+              </details>
+            );
+          })}
+        </section>
+        {!!(adjacent.zip.length || adjacent.town.length) && (
+          <section className="adjacent">
+            <h4>Nearby places</h4>
+            <div className="level">
+              <button
+                aria-pressed={view === "zip"}
+                onClick={() => setView("zip")}
+              >
+                ZIP areas
+              </button>
+              <button
+                aria-pressed={view === "town"}
+                onClick={() => setView("town")}
+              >
+                Towns
+              </button>
+            </div>
+            <p>
+              Closest centers within 30 miles. Select a place to see its
+              scorecard.
+            </p>
+            {others.length === 0 && (
+              <p>No other {view === "zip" ? "ZIP areas" : "towns"} in range.</p>
+            )}
+            {others.map((other) => {
+              const match = evaluate(other, prefs);
+              return (
+                <button
+                  className="otherPlace"
+                  onClick={() => openPlace(other)}
+                  key={other.id}
+                >
+                  <div>
+                    {other.name}, {other.state}
+                    <small>
+                      Home {format("home", other.home, true)} · Rent{" "}
+                      {format("rent", other.rent)}
+                    </small>
                   </div>
-                  {r.parts[k] != null && (
-                    <div
-                      className="bar"
-                      title={Math.round(r.parts[k]!) + "% match"}
-                    >
-                      <i style={{ width: r.parts[k] + "%" }} />
-                    </div>
-                  )}
-                  {prefs[k].weight > 0 &&
-                    prefs[k].hard &&
-                    r.parts[k] !== 100 && (
-                      <small>
-                        Dealbreaker{" "}
-                        {r.parts[k] == null ? "unverified" : "failed"}
-                      </small>
-                    )}
-                  {k === "airport" && (
-                    <p>
-                      <Plane size={13} />
-                      {p.hub} · direct distance
-                    </p>
-                  )}
-                </div>
-              ))}
-              {group === "Climate" && <Chart p={p} />}
-            </section>
-          );
-        })}
-        <p>ACS 2019–23 · NOAA 1991–2020 · OurAirports</p>
+                  <span>
+                    {match.fail
+                      ? "Excluded"
+                      : match.score == null
+                        ? "—"
+                        : match.score + "%"}
+                  </span>
+                  <ChevronRight size={14} />
+                </button>
+              );
+            })}
+          </section>
+        )}
+        {p.parent && (
+          <button
+            className="how"
+            onClick={() => openPlace(index!.get(p.parent!))}
+          >
+            View {p.countyName} scorecard <ChevronRight size={16} />
+          </button>
+        )}
+        <section>
+          <h4>Local facts</h4>
+          {keys.map((k) => (
+            <div key={k} className="metric">
+              <div className="flex justify-between">
+                <span>{metrics[k][0]}</span>
+                <b>{format(k, p[k])}</b>
+              </div>
+              <p>{evidence(p, k)}</p>
+            </div>
+          ))}
+          {p.high && (
+            <>
+              <Chart p={p} />
+              <p>{p.countyName ?? p.name} · NOAA 1991–2020</p>
+            </>
+          )}
+        </section>
         <button className="how" onClick={about}>
           Sources and methodology <ChevronRight size={16} />
         </button>
@@ -309,14 +488,35 @@ export default function Results({
   nearby: () => void;
   all: () => void;
 }) {
-  const { panel, saved, selected, sort, diverse } = useStore();
+  const { panel, saved, selected, sort, diverse, level } = useStore();
   const [show, toggle] = useState(false);
+  const [previous, setPrevious] = useState({ source: "results", scroll: 0 });
+  const listKey = [panel, sort, diverse, level].join("-");
+  const restore = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (!node) return;
+      if (previous.source === listKey) node.scrollTop = previous.scroll;
+    },
+    [previous, listKey],
+  );
   const bookmarks = panel === "saved";
   const cards = bookmarks
     ? saved.map((id) => results.get(id)).filter((r): r is Result => !!r)
     : list.slice(0, 20);
-  if (panel === "detail" && results.has(selected))
-    return <Detail r={results.get(selected)!} nearby={nearby} about={about} />;
+  if (panel === "detail" && results.has(selected)) {
+    const source = previous.source.startsWith("saved-") ? "saved" : "results";
+    return (
+      <Detail
+        key={selected}
+        source={source}
+        back={() => update({ panel: source, selected: "", focus: null })}
+        position={list.findIndex((r) => r.place.id === selected) + 1}
+        r={results.get(selected)!}
+        nearby={nearby}
+        about={about}
+      />
+    );
+  }
   return (
     <>
       <div className="head">
@@ -350,6 +550,40 @@ export default function Results({
           <X className="mobile" />
         </button>
       </div>
+      {!bookmarks && (
+        <div className="scope">
+          <div
+            className="level"
+            role="group"
+            aria-label="Rank locations by geography"
+          >
+            {(["town", "zip", "county"] as Level[]).map((k) => (
+              <button
+                key={k}
+                aria-pressed={level === k}
+                onClick={() => update({ level: k, focus: null, selected: "" })}
+              >
+                {k === "town"
+                  ? "Towns"
+                  : k === "zip"
+                    ? "ZIP areas"
+                    : "Counties"}
+              </button>
+            ))}
+          </div>
+          <div className="qualifiers">
+            <span>{level === "county" ? "All sizes" : "10k+ residents"}</span>
+            <label>
+              <input
+                type="checkbox"
+                checked={diverse}
+                onChange={() => update({ diverse: !diverse })}
+              />{" "}
+              One per state
+            </label>
+          </div>
+        </div>
+      )}
       {!bookmarks && show && (
         <div className="advanced sort">
           <label>
@@ -361,23 +595,21 @@ export default function Results({
               <option value="match">Match score</option>
               {keys.map((k) => (
                 <option value={k} key={k}>
-                  {metrics[k][0]}{" "}
-                  {["income", "pop", "density"].includes(k) ? "↓" : "↑"}
+                  {metrics[k][0]} {descending(k) ? "↓" : "↑"}
                 </option>
               ))}
             </select>
           </label>
-          <label>
-            One per state
-            <input
-              type="checkbox"
-              checked={diverse}
-              onChange={() => update({ diverse: !diverse })}
-            />
-          </label>
         </div>
       )}
-      <div className="scroll cards" key={panel + sort + diverse}>
+      <div
+        className="scroll cards"
+        key={listKey}
+        ref={restore}
+        onClickCapture={(e) => {
+          setPrevious({ source: listKey, scroll: e.currentTarget.scrollTop });
+        }}
+      >
         {cards.map((r, i) => (
           <Card
             key={r.place.id}
@@ -389,7 +621,7 @@ export default function Results({
         {!cards.length && (
           <div className="empty">
             {bookmarks
-              ? "Use the bookmark on any county to save it here."
+              ? "Use the bookmark on any place to save it here."
               : "No complete matches. Enable a preference or relax a dealbreaker."}
           </div>
         )}

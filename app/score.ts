@@ -18,7 +18,7 @@ export const metrics = {
     3000,
     25,
     1250,
-    2,
+    0,
     "max",
     800,
     "Median gross monthly rent including utilities.",
@@ -30,7 +30,7 @@ export const metrics = {
     110,
     1,
     82,
-    3,
+    0,
     "target",
     17,
     "Average daily high from June through August.",
@@ -42,7 +42,7 @@ export const metrics = {
     65,
     1,
     30,
-    2,
+    0,
     "target",
     25,
     "Average daily low from December through February.",
@@ -66,10 +66,10 @@ export const metrics = {
     350,
     5,
     50,
-    3,
+    0,
     "max",
     110,
-    "Straight-line miles from a county interior point to a large US airport with scheduled service.",
+    "Straight-line miles from a representative point to a large US airport with scheduled service.",
   ],
   commute: [
     "Commute",
@@ -90,7 +90,7 @@ export const metrics = {
     180000,
     2500,
     70000,
-    2,
+    0,
     "min",
     50000,
     "Median annual household income in 2023 dollars.",
@@ -119,6 +119,162 @@ export const metrics = {
     1000,
     "Estimated residents per square mile of land.",
   ],
+  transit: [
+    "Public transit",
+    "Transportation",
+    0,
+    100,
+    5,
+    70,
+    3,
+    "min",
+    70,
+    "Access index. Up to 50 points for local transit use (10% of workers) and 50 for weekend service on systems running until at least 10 pm on weekdays (15 vehicle hours per 10,000 people). No schedule credit without a qualifying report.",
+  ],
+  flights: [
+    "Nonstop flights",
+    "Transportation",
+    0,
+    225,
+    5,
+    60,
+    3,
+    "min",
+    75,
+    "Distinct domestic destinations from airports within 45 miles. At least four completed flights on a route in July 2025.",
+  ],
+  severity: [
+    "Winter severity",
+    "Climate",
+    0,
+    100,
+    5,
+    25,
+    3,
+    "max",
+    50,
+    "Lower is milder. A 0–100 index with up to 60 points for 150 freezing nights and 40 for 60 inches of snow per year. Ice is not measured.",
+  ],
+  outdoors: [
+    "Outdoor variety",
+    "Outdoors",
+    0,
+    15,
+    1,
+    10,
+    3,
+    "min",
+    12,
+    "Distinct activity types at federal recreation sites within 40 miles. A rough hour’s reach, measured in a straight line.",
+  ],
+  mountains: [
+    "Mountains",
+    "Outdoors",
+    0,
+    250,
+    5,
+    30,
+    3,
+    "max",
+    125,
+    "Miles to a USGS mountain or peak with at least 300 m of nearby relief in NOAA terrain data. Trails and ski access vary.",
+  ],
+  comfortable: [
+    "Mild days",
+    "Climate",
+    0,
+    365,
+    5,
+    210,
+    3,
+    "min",
+    150,
+    "Average days per year with highs of 60–89°F. Rain, humidity and wind can affect comfort.",
+  ],
+  sports: [
+    "Live sports",
+    "Lifestyle",
+    0,
+    30,
+    1,
+    5,
+    3,
+    "min",
+    6,
+    "US teams within 50 miles of a home market. Includes NFL, NBA, NHL, MLB, MLS and Power Four football plus Notre Dame.",
+  ],
+  walk: [
+    "Walk to work",
+    "Transportation",
+    0,
+    60,
+    1,
+    10,
+    0,
+    "min",
+    10,
+    "Local share of workers who walk to work. A walkability proxy, not a measure of sidewalk quality.",
+  ],
+  water: [
+    "Water access",
+    "Outdoors",
+    0,
+    200,
+    5,
+    15,
+    0,
+    "max",
+    65,
+    "Miles to a named beach or federal site listing boating, paddling or swimming.",
+  ],
+  food: [
+    "Dining & bars",
+    "Lifestyle",
+    0,
+    100,
+    1,
+    25,
+    0,
+    "min",
+    25,
+    "County restaurants, eating places and bars per 10,000 residents in 2023. Measures availability, not quality.",
+  ],
+  clubs: [
+    "Social options",
+    "Lifestyle",
+    0,
+    20,
+    1,
+    5,
+    0,
+    "min",
+    5,
+    "County civic and social organizations plus fitness and recreation centers per 10,000 residents.",
+  ],
+  vintage: [
+    "Older housing",
+    "Housing",
+    1940,
+    2023,
+    1,
+    1960,
+    0,
+    "max",
+    50,
+    "Median year homes were built. A partial indicator of historic character.",
+  ],
+  politics: [
+    "Political fit",
+    "Community",
+    0,
+    100,
+    1,
+    50,
+    0,
+    "target",
+    30,
+    "Republican share of the state’s 2024 two-party presidential vote. 0 is fully Democratic, 50 is evenly split and 100 is fully Republican. Local views can differ.",
+  ],
 } as const;
 export type Key = keyof typeof metrics;
 export const keys = Object.keys(metrics) as Key[];
@@ -131,6 +287,19 @@ export type Place = {
   y: number;
   hub: string;
   code: string;
+  parent?: string;
+  countyName?: string;
+  nearCity?: { id: string; name: string; miles: number };
+  riders?: number | null;
+  late?: number | null;
+  freeze?: number | null;
+  snow?: number | null;
+  station?: number;
+  snowStation?: number;
+  peak?: string;
+  recreation?: string[];
+  markets?: string[];
+  airports?: string[];
   high?: number[];
   low?: number[];
 } & Record<Key, number | null | undefined>;
@@ -148,6 +317,7 @@ export type Setting = {
   value: number;
   end: number;
   weight: number;
+  lastWeight?: number;
   hard: boolean;
 };
 export type Profile = Record<Key, Setting>;
@@ -167,8 +337,8 @@ export const defaults = Object.fromEntries(
   }),
 ) as Profile;
 export const colors = [
-  "#eb8271",
-  "#f4ad69",
+  "#e88b7b",
+  "#f5b573",
   "#f3d875",
   "#acd679",
   "#54b783",
@@ -184,6 +354,7 @@ export function color(score: number | null, fail = false) {
 }
 export function format(k: Key, x?: number | null, short = false) {
   if (x == null) return "—";
+  if (k === "vintage") return String(x);
   const n = x.toLocaleString("en-US", {
     notation: short && x >= 10000 ? "compact" : "standard",
     maximumFractionDigits: 1,
@@ -200,6 +371,18 @@ export function format(k: Key, x?: number | null, short = false) {
         density: "/mi²",
         precip: " in",
         pop: "",
+        transit: "/100",
+        flights: "",
+        severity: "/100",
+        outdoors: "",
+        mountains: " mi",
+        comfortable: " days",
+        sports: "",
+        walk: "%",
+        water: " mi",
+        food: "",
+        clubs: "",
+        politics: "% R",
       } as Partial<Record<Key, string>>
     )[k]
   );
@@ -241,6 +424,16 @@ export function compatibility(
   }
   return 100 * Math.max(0, Math.min(1, 1 - gap / scale));
 }
+const paired: Partial<Record<Key, Key>> = {
+  home: "rent",
+  rent: "home",
+  pop: "density",
+  density: "pop",
+  severity: "winter",
+  winter: "severity",
+  flights: "airport",
+  airport: "flights",
+};
 export function evaluate(place: Place, prefs: Profile) {
   let available = 0,
     total = 0,
@@ -249,15 +442,12 @@ export function evaluate(place: Place, prefs: Profile) {
     unverified = false;
   const parts: Partial<Record<Key, number>> = {};
   const entries: Key[] = [];
+  const weights: Partial<Record<Key, number>> = {};
   for (const k of keys) {
     const p = prefs[k];
     if (!p.weight) continue;
     // Cap correlated pairs at the stronger preference's importance.
-    const pair = (
-      { home: "rent", rent: "home", pop: "density", density: "pop" } as Partial<
-        Record<Key, Key>
-      >
-    )[k];
+    const pair = paired[k];
     const other = pair ? prefs[pair].weight : 0;
     const weight = (p.weight * Math.max(p.weight, other)) / (p.weight + other);
     total += weight;
@@ -268,6 +458,7 @@ export function evaluate(place: Place, prefs: Profile) {
     }
     const m = metrics[k];
     const score = compatibility(x, p, m[8], m[2], m[3]);
+    weights[k] = weight;
     parts[k] = score;
     entries.push(k);
     if (p.hard && score < 100) fail = true;
@@ -287,6 +478,8 @@ export function evaluate(place: Place, prefs: Profile) {
     raw,
     fail,
     coverage,
+    weights,
+    available,
     parts,
     entries,
     confidence,
@@ -305,8 +498,7 @@ export function rank(results: Result[], sort: Key | "match", diverse: boolean) {
     (a, b) =>
       (sort === "match"
         ? 0
-        : (a.place[sort]! - b.place[sort]!) *
-          (["pop", "income", "density"].includes(sort) ? -1 : 1)) ||
+        : (a.place[sort]! - b.place[sort]!) * (descending(sort) ? -1 : 1)) ||
       b.raw! - a.raw! ||
       a.place.id.localeCompare(b.place.id),
   );
@@ -316,4 +508,32 @@ export function rank(results: Result[], sort: Key | "match", diverse: boolean) {
         ({ place }) => !seen.has(place.state) && seen.add(place.state),
       )
     : list;
+}
+
+export const priorities: Key[] = [
+  "home",
+  "transit",
+  "flights",
+  "severity",
+  "outdoors",
+  "mountains",
+  "comfortable",
+  "sports",
+];
+export const optional: Key[] = [
+  "walk",
+  "summer",
+  "water",
+  "food",
+  "clubs",
+  "vintage",
+  "politics",
+];
+export const descending = (k: Key) =>
+  metrics[k][7] === "min" || k === "density";
+export function goal(k: Key, p: Setting) {
+  const val = format(k, p.value, k === "pop" || k === "density");
+  return p.mode === "range"
+    ? val + " – " + format(k, p.end, true)
+    : (p.mode === "min" ? "≥ " : p.mode === "max" ? "≤ " : "") + val;
 }

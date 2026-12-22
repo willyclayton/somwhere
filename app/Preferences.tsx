@@ -5,16 +5,34 @@ import {
   CarFront,
   UsersRound,
   BriefcaseBusiness,
+  TrainFront,
+  Plane,
+  Snowflake,
+  TentTree,
+  Mountain,
+  Sun,
+  Trophy,
+  Footprints,
+  Waves,
+  Utensils,
+  Landmark,
+  Vote,
+  KeyRound,
+  CloudRain,
+  ThermometerSnowflake,
+  Building2,
   ChevronDown,
   SlidersHorizontal,
   RotateCcw,
   X,
   ChevronsLeft,
-  Settings2,
   ChevronRight,
 } from "lucide-react";
 import {
   defaults,
+  priorities,
+  optional,
+  goal,
   keys,
   metrics,
   format,
@@ -23,11 +41,50 @@ import {
 } from "./score";
 import { narrow, update, useStore } from "./store";
 const groups = {
-  Housing: House,
-  Climate: CloudSun,
-  Transportation: CarFront,
-  Economy: BriefcaseBusiness,
-  Community: UsersRound,
+  "Your priorities": priorities,
+  "Other interests": optional,
+  "More filters": keys.filter(
+    (k) => !priorities.includes(k) && !optional.includes(k),
+  ),
+};
+const icons = {
+  home: House,
+  transit: TrainFront,
+  flights: Plane,
+  severity: Snowflake,
+  outdoors: TentTree,
+  mountains: Mountain,
+  comfortable: Sun,
+  sports: Trophy,
+  walk: Footprints,
+  summer: CloudSun,
+  water: Waves,
+  food: Utensils,
+  clubs: UsersRound,
+  vintage: Landmark,
+  politics: Vote,
+  rent: KeyRound,
+  winter: ThermometerSnowflake,
+  airport: Plane,
+  commute: CarFront,
+  precip: CloudRain,
+  income: BriefcaseBusiness,
+  pop: UsersRound,
+  density: Building2,
+};
+const hints: Partial<Record<Key, string>> = {
+  transit: "Usage · nights & weekends",
+  severity: "Freezing nights & snow",
+  outdoors: "Activity types within 40 mi",
+  sports: "Pro & college within 50 mi",
+  flights: "Destinations within 45 mi",
+  comfortable: "Highs of 60–89°F",
+  mountains: "Distance to rugged terrain",
+  clubs: "Clubs & fitness centers",
+  vintage: "Historic character proxy",
+  walk: "Walkability proxy",
+  politics: "State vote share",
+  food: "Places per 10k residents",
 };
 function Filter({ k }: { k: Key }) {
   const { prefs, set, layer } = useStore();
@@ -35,6 +92,9 @@ function Filter({ k }: { k: Key }) {
   const [show, toggle] = useState(false);
   const [name, , min, max, step, , , , , desc] = metrics[k];
   const enabled = p.weight > 0;
+  const Icon = icons[k];
+  const previous = p.lastWeight || defaults[k].weight || 2;
+
   const labels = {
     min: "Minimum",
     max: "Maximum",
@@ -43,6 +103,7 @@ function Filter({ k }: { k: Key }) {
   };
   function edit(patch: Partial<Setting>) {
     if (patch.weight === 0 && layer === k) update({ layer: "match" });
+    if (p.weight && patch.weight === 0) patch.lastWeight = p.weight;
     set(k, patch);
   }
   function slider(end = false) {
@@ -77,46 +138,57 @@ function Filter({ k }: { k: Key }) {
           const v = nonlinear
             ? Math.round((max * Math.pow(n / 1000, 3)) / step) * step
             : n;
-          edit({ [end ? "end" : "value"]: v, weight: p.weight || 2 });
+          edit({ [end ? "end" : "value"]: v, weight: p.weight || previous });
         }}
       />
     );
   }
   return (
     <div className={"filter " + (enabled ? "" : "off")}>
-      <div className="flex items-center gap-2">
+      <div className="prefLine">
+        <button
+          className="prefName"
+          aria-label={name + " settings"}
+          aria-expanded={show}
+          onClick={() => toggle(!show)}
+        >
+          <span className="prefIcon">
+            <Icon size={17} />
+          </span>
+          <span className="prefText">
+            {name}
+            {p.hard && enabled ? " *" : ""}
+            <small>{hints[k] ?? metrics[k][1]}</small>
+          </span>
+          <span className="prefValue">{goal(k, p)}</span>
+          <ChevronDown size={13} className={show ? "rotate-180" : ""} />
+        </button>
         <button
           role="switch"
           aria-label={name}
           aria-checked={enabled}
           className="switch"
-          onClick={() => edit({ weight: enabled ? 0 : 2 })}
+          onClick={() => {
+            edit({ weight: enabled ? 0 : previous });
+          }}
         />
-        <button
-          className="setting"
-          aria-label={name + " settings"}
-          aria-expanded={show}
-          onClick={() => toggle(!show)}
-        >
-          {name}
-          {p.hard && enabled ? " *" : ""} <Settings2 size={13} />
-        </button>
-        <button
-          className="value"
-          title="Edit preference"
-          onClick={() => toggle(!show)}
-        >
-          {p.mode === "range"
-            ? format(k, p.value, true) + "–" + format(k, p.end, true)
-            : (p.mode === "max" ? "≤ " : p.mode === "min" ? "≥ " : "") +
-              format(k, p.value, k === "pop" || k === "density")}
-        </button>
       </div>
-      {slider()}
-      {p.mode === "range" && slider(true)}
+      {(show || k === "home") && (
+        <div className="sliderWrap">
+          {slider()}
+          {p.mode === "range" && slider(true)}
+        </div>
+      )}
       {show && (
         <div className="advanced">
           <p>{desc}</p>
+          {k === "politics" && (
+            <div className="flex justify-between text-xs">
+              <span>Democratic</span>
+              <span>Even</span>
+              <span>Republican</span>
+            </div>
+          )}
           <label>
             Goal
             <select
@@ -159,7 +231,9 @@ function Filter({ k }: { k: Key }) {
             <input
               type="checkbox"
               checked={p.hard}
-              onChange={() => edit({ hard: !p.hard })}
+              onChange={() =>
+                edit({ hard: !p.hard, weight: p.weight || previous })
+              }
             />
           </label>
           {p.hard && p.mode === "target" && (
@@ -171,7 +245,7 @@ function Filter({ k }: { k: Key }) {
   );
 }
 export default function Preferences({ about }: { about: () => void }) {
-  const [expanded, expand] = useState(["Housing", "Climate"]);
+  const [expanded, expand] = useState(["Your priorities", "Other interests"]);
   const prefs = useStore((s) => s.prefs);
   return (
     <>
@@ -182,7 +256,7 @@ export default function Preferences({ about }: { about: () => void }) {
           className="reset"
           onClick={() => {
             update({ prefs: defaults, layer: "match" });
-            expand(["Housing", "Climate"]);
+            expand(["Your priorities", "Other interests"]);
           }}
         >
           <RotateCcw size={13} />
@@ -197,10 +271,9 @@ export default function Preferences({ about }: { about: () => void }) {
           <X className="mobile" />
         </button>
       </div>
-      <div className="scroll">
-        {Object.entries(groups).map(([name, Icon]) => {
-          const open = expanded.includes(name),
-            list = keys.filter((k) => metrics[k][1] === name);
+      <div className="scroll picks">
+        {Object.entries(groups).map(([name, list]) => {
+          const open = expanded.includes(name);
           const count = list.filter((k) => prefs[k].weight).length;
           return (
             <section key={name}>
@@ -215,15 +288,12 @@ export default function Preferences({ about }: { about: () => void }) {
                   )
                 }
               >
-                <span className="glyph">
-                  <Icon size={18} />
-                </span>
                 {name}
                 {!!count && <small>{count}</small>}
                 <ChevronDown size={17} className={open ? "rotate-180" : ""} />
               </button>
               {open && (
-                <div className="filters">
+                <div className="filters priorities">
                   {list.map((k) => (
                     <Filter key={k} k={k} />
                   ))}

@@ -6,8 +6,8 @@ Next.js App Router and TypeScript serve a statically deployable explorer. Zustan
 
 ## Milestones
 1. **Implemented** — county MVP. Inspect baseline (README only, done), verify Census boundaries and ACS housing, income, population, commute and density. Use NOAA county averages and OurAirports. Build Python export, interactive map, adjustable preferences, rankings, profiles and saved places. Verify data, scoring, desktop and mobile layouts and production build.
-2. Geographic expansion — tract and place boundaries, search, walkability, recreation, hazards and elections. Preserve provenance and flag inherited values.
-3. Personalization — compare with home, couples, editable language interpretation, similarity, gems and sharing.
+2. **In progress** — town and ZIP scorecards, place search, regional services, outdoor activities and elections. Add tract and place boundaries, neighborhood walkability and hazards. Preserve the geographic level of each input.
+3. **In progress** — launch with eight personal priorities. Keep seven other interests and existing filters optional, with saved settings and sharing. Next are comparisons against home, couples, language interpretation, similarity and hidden gems.
 4. Production operations — automated refresh, accessibility and performance budgets, broader regression tests and deployment checks.
 
 ## Data policy
@@ -15,6 +15,12 @@ Use public records only with known terms. Preserve missing values and vintage. D
 
 ## Progress
 
-The export joins all 3,144 geographies, including 3,128 with NOAA monthly records. The national overview uses a Canvas Albers projection for the insets. A MapLibre regional view shows towns with county scores. Ten adjustable metrics, weighted ranking, optional geographic diversity, detailed explanations, monthly charts, saved places, location lookup and URL sharing are available. Lint, type checks, scoring tests, production export and Chromium desktop/mobile smoke tests passed locally. Static deployment targets the existing GitHub Pages main/root configuration.
+The export joins all 3,144 geographies, including 3,128 with NOAA monthly records. The national overview uses a Canvas Albers projection for the insets. A MapLibre regional view shows clickable towns over county colors. Weighted ranking, optional state diversity, detailed explanations, monthly charts, saved places, location lookup and URL sharing are available. Lint, type checks, scoring tests, production export and Chromium desktop/mobile smoke tests passed locally. Static deployment targets the existing GitHub Pages main/root configuration.
 
-Tracts, separate city metrics, satellite imagery, additional data categories, radar comparisons, couples, natural language, similarity, hidden gems and automated updates remain planned. See data/README.md for source-specific gaps.
+### Local scorecards
+
+- Added the second Python export for 32,037 Census places and 33,642 ZIP Code Tabulation Areas. It reuses the county pipeline, matches ACS GEOIDs, joins transit service to urban areas and computes spherical distances to station, terrain, transport, recreation and sports records. Source URLs and checksums are in the two manifests under data/.
+- Load the compressed inputs once. Cache local facts by ID, score the selected list and the county map in the browser, and score smaller places when opened. Town and ZIP lists start at 10,000 residents. The default view takes the best match per state. Map pins use list positions and map polygons retain their county values.
+- Shipped 23 adjustable criteria, including the eight-priority starting profile. Ranked cards, full table rows, search, saved places and map labels in the regional view lead to scorecards. Each explains strength, trade-off, coverage, effective weights, points and scope. Local comparisons show nearby housing costs.
+
+Tracts, stop-level headways, driving times, measured icing, satellite imagery, additional data categories, radar comparisons, couples, natural language, similarity, hidden gems and automated updates remain planned. See data/README.md for source-specific gaps.

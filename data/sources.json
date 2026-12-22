@@ -1,0 +1,13 @@
+{
+  "earth.tif": "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/60s/60s_surface_elev_gtif/ETOPO_2022_v1_60s_N90W180_surface.tif",
+  "cbp.zip": "https://www2.census.gov/programs-surveys/cbp/datasets/2023/cbp23co.zip",
+  "b25035.dat": "https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/data/5YRData/acsdt5y2023-b25035.dat",
+  "gnis.zip": "https://prd-tnm.s3.amazonaws.com/StagedProducts/GeographicNames/DomesticNames/DomesticNames_National_Text.zip",
+  "ridb.zip": "https://ridb.recreation.gov/downloads/RIDBFullExport_V1_CSV.zip",
+  "fec.xlsx": "https://www.fec.gov/resources/cms-content/documents/2024presgeresults.xlsx",
+  "norm.tar.gz": "https://www.ncei.noaa.gov/data/normals-monthly/1991-2020/archive/us-climate-normals_1991-2020_v1.0.1_monthly_multivariate_by-station_c20230404.tar.gz",
+  "ntd.xlsx": "https://www.transit.dot.gov/sites/fta.dot.gov/files/2025-10/2024%20Service_250812.xlsx",
+  "ontime.zip": "https://transtats.bts.gov/PREZIP/On_Time_Reporting_Carrier_On_Time_Performance_1987_present_2025_7.zip",
+  "agencies.xlsx": "https://www.transit.dot.gov/sites/fta.dot.gov/files/2026-07/2024%20Agency%20Information_2607007.xlsx",
+  "uac2.zip": "https://www2.census.gov/geo/tiger/GENZ2020/shp/cb_2020_us_ua20_500k.zip"
+}

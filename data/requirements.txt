@@ -1,2 +1,6 @@
 pyshp==3.2.0
 shapely==2.2.0
+numpy==2.5.5
+scipy==1.18.1
+openpyxl==3.1.5
+pillow==13.0.0

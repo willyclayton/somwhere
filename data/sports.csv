@@ -1,0 +1,118 @@
+market,lat,lon,leagues
+Atlanta,33.75,-84.39,NFL NBA MLB MLS Georgia-Tech
+Boston,42.36,-71.06,NBA NHL MLB Boston-College
+Foxborough,42.06,-71.25,NFL MLS
+New York,40.75,-73.99,NBA NBA MLB MLB NHL MLS
+East Rutherford,40.81,-74.07,NFL NFL
+Newark,40.74,-74.17,NHL MLS
+Elmont,40.71,-73.72,NHL
+Philadelphia,39.95,-75.16,MLB NBA NFL NHL
+Chester,39.85,-75.36,MLS
+Baltimore,39.29,-76.61,NFL MLB
+Washington,38.9,-77.04,NBA MLB NHL MLS
+Landover,38.91,-76.86,NFL
+Pittsburgh,40.44,-80,NFL NHL MLB Pitt
+Buffalo,42.89,-78.87,NHL
+Orchard Park,42.77,-78.78,NFL
+Cleveland,41.5,-81.69,NBA MLB NFL
+Detroit,42.33,-83.05,NBA NFL NHL MLB
+Indianapolis,39.77,-86.16,NBA NFL
+Cincinnati,39.1,-84.51,NFL MLB MLS Cincinnati
+Columbus,39.96,-83,NHL MLS Ohio-State
+Chicago,41.88,-87.63,NBA NFL NHL MLB MLB MLS
+Milwaukee,43.04,-87.91,NBA MLB
+Green Bay,44.51,-88.02,NFL
+Minneapolis,44.98,-93.27,NFL MLB NBA Minnesota
+St Paul,44.95,-93.1,NHL MLS
+St Louis,38.63,-90.2,MLB NHL MLS
+Kansas City,39.1,-94.58,MLB NFL
+Kansas City KS,39.12,-94.82,MLS
+Charlotte,35.23,-80.84,NBA NFL MLS
+Raleigh,35.78,-78.64,NHL NC-State
+Nashville,36.16,-86.78,NFL NHL MLS Vanderbilt
+Memphis,35.15,-90.05,NBA
+Jacksonville,30.33,-81.66,NFL
+Tampa,27.95,-82.46,NHL NFL
+St Petersburg,27.77,-82.64,MLB
+Orlando,28.54,-81.38,NBA MLS UCF
+Miami,25.76,-80.19,NBA MLB MLS
+Miami Gardens,25.96,-80.24,NFL Miami
+Sunrise,26.16,-80.33,NHL
+New Orleans,29.95,-90.07,NFL NBA
+Houston,29.76,-95.37,NFL NBA MLB MLS Houston
+Dallas,32.78,-96.8,NBA NHL SMU
+Arlington TX,32.75,-97.1,NFL MLB
+Frisco,33.15,-96.84,MLS
+San Antonio,29.42,-98.49,NBA
+Austin,30.27,-97.74,MLS Texas
+Oklahoma City,35.47,-97.52,NBA
+Denver,39.74,-104.99,MLB NBA NFL NHL
+Commerce City,39.81,-104.93,MLS
+Salt Lake City,40.76,-111.89,NBA NHL Utah
+Sandy,40.58,-111.86,MLS
+Las Vegas,36.13,-115.17,NHL NFL
+Phoenix,33.45,-112.07,MLB NBA
+Glendale AZ,33.53,-112.26,NFL
+Los Angeles,34.05,-118.24,MLB NBA NHL MLS USC
+Inglewood,33.96,-118.35,NBA NFL NFL
+Carson,33.86,-118.26,MLS
+Anaheim,33.84,-117.91,MLB NHL
+San Diego,32.72,-117.16,MLB MLS
+San Francisco,37.77,-122.42,NBA MLB
+San Jose,37.34,-121.89,NHL MLS
+Santa Clara,37.35,-121.95,NFL
+Sacramento,38.58,-121.5,NBA MLB
+Portland,45.52,-122.68,NBA MLS
+Seattle,47.61,-122.33,NFL MLB NHL MLS Washington
+Athens,33.95,-83.38,Georgia
+Tuscaloosa,33.21,-87.55,Alabama
+Auburn,32.61,-85.48,Auburn
+Fayetteville,36.07,-94.16,Arkansas
+Gainesville,29.65,-82.32,Florida
+Lexington,38.04,-84.5,Kentucky
+Baton Rouge,30.41,-91.18,LSU
+Starkville,33.45,-88.79,Mississippi-State
+Oxford MS,34.37,-89.52,Ole-Miss
+Columbia MO,38.95,-92.33,Missouri
+Norman,35.22,-97.44,Oklahoma
+Columbia SC,33.99,-81.03,South-Carolina
+Knoxville,35.96,-83.92,Tennessee
+College Station,30.61,-96.34,Texas-A&M
+Champaign,40.11,-88.24,Illinois
+Bloomington,39.17,-86.53,Indiana
+Iowa City,41.66,-91.53,Iowa
+College Park,38.99,-76.94,Maryland
+Ann Arbor,42.28,-83.74,Michigan
+East Lansing,42.74,-84.48,Michigan-State
+Lincoln,40.82,-96.69,Nebraska
+Evanston,42.05,-87.68,Northwestern
+Eugene,44.05,-123.09,Oregon
+State College,40.79,-77.86,Penn-State
+West Lafayette,40.43,-86.91,Purdue
+Piscataway,40.5,-74.45,Rutgers
+Pasadena,34.16,-118.17,UCLA
+Madison,43.07,-89.4,Wisconsin
+Tucson,32.23,-110.95,Arizona
+Tempe,33.43,-111.94,Arizona-State
+Waco,31.55,-97.12,Baylor
+Provo,40.25,-111.65,BYU
+Boulder,40.01,-105.27,Colorado
+Ames,42.03,-93.63,Iowa-State
+Lawrence,38.97,-95.24,Kansas
+Manhattan KS,39.18,-96.57,Kansas-State
+Stillwater,36.13,-97.07,Oklahoma-State
+Fort Worth,32.71,-97.36,TCU
+Lubbock,33.59,-101.85,Texas-Tech
+Morgantown,39.64,-79.96,West-Virginia
+Berkeley,37.87,-122.26,Cal
+Clemson,34.68,-82.84,Clemson
+Durham,36,-78.94,Duke
+Tallahassee,30.44,-84.3,Florida-State
+Louisville,38.25,-85.76,Louisville
+Chapel Hill,35.91,-79.05,UNC
+Stanford,37.43,-122.16,Stanford
+Syracuse,43.05,-76.15,Syracuse
+Charlottesville,38.03,-78.48,Virginia
+Blacksburg,37.23,-80.41,Virginia-Tech
+Winston-Salem,36.1,-80.24,Wake-Forest
+South Bend,41.68,-86.25,Notre-Dame
