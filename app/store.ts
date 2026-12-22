@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { create, createStore } from "zustand";
 import { persist } from "zustand/middleware";
 import {
   defaults,
@@ -28,6 +28,7 @@ type State = {
   left: boolean;
   right: boolean;
   panel: Panel;
+  returnTo: "saved" | "results";
   selected: string;
   focus: Place | null;
   toast: string;
@@ -53,6 +54,7 @@ export const useStore = create<State>()(
       left: true,
       right: true,
       panel: "results",
+      returnTo: "results",
       selected: "",
       focus: null,
       sort: "match",
@@ -92,10 +94,16 @@ export const useStore = create<State>()(
     },
   ),
 );
+// Hover previews redraw only the map, without persisting a navigation change.
+export const preview = createStore<string>(() => "");
 export const update = useStore.setState;
 export const narrow = () => matchMedia("(max-width: 960px)").matches;
 export function openPlace(place: Place, x = place.x, y = place.y) {
+  preview.setState("");
+  const { panel, returnTo } = useStore.getState();
   update({
+    returnTo:
+      panel === "detail" ? returnTo : panel === "saved" ? "saved" : "results",
     panel: "detail",
     right: true,
     selected: place.id,

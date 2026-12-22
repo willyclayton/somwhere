@@ -4,7 +4,9 @@
 
 Explore 32,037 Census places, 33,642 ZIP areas and 3,144 US counties and county equivalents. The eight starting priorities cover public transit, nonstop flights, winter, outdoor activities, mountains, mild days, sports and housing. Toggle any preference, adjust its goal and importance, or set a dealbreaker. The $300,000 home value goal is an editable starting point.
 
-Select a ranked card or table row for the score breakdown and nearby housing costs. Map colors show counties, and the numbered pins follow the active list. Town and ZIP rankings require at least 10,000 residents and complete data. Turn off **One per state** to see more matches. Search includes smaller places. Data and scoring live in the browser. No API key, database, location permission or account is needed to browse.
+Open **Active** to adjust current goals or **All filters** to search all 23 by topic. Turning off a preference in Active or resetting the list offers an undo action. On phones, the bottom bar switches directly between Map, Preferences, Matches and Saved. The **How it works** guide links to each area.
+
+Select a ranked card or table row for the score breakdown and nearby housing costs. On desktop, hovering over a result or focusing it with the keyboard highlights the place on the map. Map colors show counties, and the numbered pins follow the active list. Town and ZIP rankings require at least 10,000 residents and complete data. Turn off **One per state** to see more matches. Search includes smaller places. Data and scoring live in the browser. No API key, database, location permission or account is needed to browse.
 
 ## Local development
 

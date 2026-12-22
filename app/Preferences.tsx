@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useImperativeHandle, type Ref } from "react";
 import {
   House,
   CloudSun,
@@ -27,11 +27,12 @@ import {
   X,
   ChevronsLeft,
   ChevronRight,
+  Search,
+  Undo2,
 } from "lucide-react";
 import {
   defaults,
   priorities,
-  optional,
   goal,
   keys,
   metrics,
@@ -40,12 +41,33 @@ import {
   type Setting,
 } from "./score";
 import { narrow, update, useStore } from "./store";
-const groups = {
-  "Your priorities": priorities,
-  "Other interests": optional,
-  "More filters": keys.filter(
-    (k) => !priorities.includes(k) && !optional.includes(k),
-  ),
+const categories = [
+  "Housing",
+  "Transportation",
+  "Climate",
+  "Outdoors",
+  "Lifestyle",
+  "Community",
+  "Economy",
+];
+const searchTerms: Partial<Record<Key, string>> = {
+  home: "buy purchase price budget property affordability",
+  rent: "lease apartment cost affordability budget",
+  transit: "buses train metro subway rail bus frequency weekend night",
+  winter: "cold temperature weather",
+  summer: "heat hot temperature weather",
+  precip: "rain weather rainfall",
+  severity: "ice snow cold winter weather frost",
+  comfortable: "sun temperature outdoor weather",
+  mountains: "mountain ski skiing hiking elevation",
+  outdoors: "camp hiking biking trails fishing adventure",
+  flights: "airport planes travel airlines",
+  walk: "walkability walking walkable",
+  food: "restaurants bars nightlife",
+  sports: "football college baseball basketball soccer hockey",
+  vintage: "historic character age",
+  water: "beach lake river boating",
+  politics: "elections democrat republican political",
 };
 const icons = {
   home: House,
@@ -73,7 +95,8 @@ const icons = {
   density: Building2,
 };
 const hints: Partial<Record<Key, string>> = {
-  transit: "Usage · nights & weekends",
+  home: "Owner-occupied homes",
+  transit: "Late & weekend service",
   severity: "Freezing nights & snow",
   outdoors: "Activity types within 40 mi",
   sports: "Pro & college within 50 mi",
@@ -86,7 +109,7 @@ const hints: Partial<Record<Key, string>> = {
   politics: "State vote share",
   food: "Places per 10k residents",
 };
-function Filter({ k }: { k: Key }) {
+function Filter({ k, onDisable }: { k: Key; onDisable: (k: Key) => void }) {
   const { prefs, set, layer } = useStore();
   const p = prefs[k];
   const [show, toggle] = useState(false);
@@ -103,7 +126,10 @@ function Filter({ k }: { k: Key }) {
   };
   function edit(patch: Partial<Setting>) {
     if (patch.weight === 0 && layer === k) update({ layer: "match" });
-    if (p.weight && patch.weight === 0) patch.lastWeight = p.weight;
+    if (p.weight && patch.weight === 0) {
+      patch.lastWeight = p.weight;
+      onDisable(k);
+    }
     set(k, patch);
   }
   function slider(end = false) {
@@ -126,7 +152,7 @@ function Filter({ k }: { k: Key }) {
         step={nonlinear ? "any" : step}
         value={toScale(value)}
         style={{
-          background:
+          backgroundImage:
             "linear-gradient(90deg,var(--green) " +
             fraction * 100 +
             "%,#e5e9e6 " +
@@ -148,16 +174,29 @@ function Filter({ k }: { k: Key }) {
       <div className="prefLine">
         <button
           className="prefName"
-          aria-label={name + " settings"}
+          aria-label={name + " settings, " + goal(k, p)}
           aria-expanded={show}
-          onClick={() => toggle(!show)}
+          onClick={(event) => {
+            toggle(!show);
+            if (!show) {
+              const entry = event.currentTarget.closest(".filter");
+              requestAnimationFrame(() =>
+                entry?.scrollIntoView({ block: "nearest" }),
+              );
+            }
+          }}
         >
           <span className="prefIcon">
             <Icon size={17} />
           </span>
           <span className="prefText">
             {name}
-            {p.hard && enabled ? " *" : ""}
+            {p.hard && enabled && (
+              <span className="mandatory" title="Dealbreaker">
+                {" "}
+                *
+              </span>
+            )}
             <small>{hints[k] ?? metrics[k][1]}</small>
           </span>
           <span className="prefValue">{goal(k, p)}</span>
@@ -244,9 +283,51 @@ function Filter({ k }: { k: Key }) {
     </div>
   );
 }
-export default function Preferences({ about }: { about: () => void }) {
-  const [expanded, expand] = useState(["Your priorities", "Other interests"]);
-  const prefs = useStore((s) => s.prefs);
+export default function Preferences({
+  about,
+  ref,
+}: {
+  about: () => void;
+  ref: Ref<{ browse: () => void }>;
+}) {
+  const [all, browse] = useState(false);
+  const [query, search] = useState("");
+  const [removed, remember] = useState<Key | null>(null);
+  const [beforeReset, restore] = useState<typeof defaults | null>(null);
+  const { prefs, set } = useStore();
+  const scroll = useRef<HTMLDivElement>(null);
+  const active = [
+    ...priorities,
+    ...keys.filter((k) => !priorities.includes(k)),
+  ].filter((k) => prefs[k].weight > 0);
+  const words = query.toLowerCase().trim().split(/\s+/);
+  const matching = keys.filter((k) =>
+    words.every((word) =>
+      [metrics[k][0], metrics[k][1], hints[k], searchTerms[k]]
+        .join(" ")
+        .toLowerCase()
+        .includes(word),
+    ),
+  );
+  function change(next: boolean) {
+    browse(next);
+    search("");
+    remember(null);
+    restore(null);
+    scroll.current?.scrollTo(0, 0);
+  }
+  useImperativeHandle(ref, () => ({ browse: () => change(true) }));
+  function row(k: Key) {
+    return (
+      <Filter
+        key={k}
+        k={k}
+        onDisable={(k) => {
+          if (!all) remember(k);
+        }}
+      />
+    );
+  }
   return (
     <>
       <div className="head">
@@ -254,54 +335,132 @@ export default function Preferences({ about }: { about: () => void }) {
         <h2>Preferences</h2>
         <button
           className="reset"
+          title="Restore the eight starting preferences"
           onClick={() => {
             update({ prefs: defaults, layer: "match" });
-            expand(["Your priorities", "Other interests"]);
+            change(false);
+            restore(prefs);
           }}
         >
-          <RotateCcw size={13} />
+          <RotateCcw size={14} />
           Reset
         </button>
         <button
           className="icon"
           aria-label="Hide preferences"
-          onClick={() => update(narrow() ? { panel: null } : { left: false })}
+          title="Hide preferences"
+          onClick={() =>
+            update(
+              narrow()
+                ? { panel: null, focus: null, selected: "" }
+                : { left: false },
+            )
+          }
         >
           <ChevronsLeft className="desk" />
           <X className="mobile" />
         </button>
       </div>
-      <div className="scroll picks">
-        {Object.entries(groups).map(([name, list]) => {
-          const open = expanded.includes(name);
-          const count = list.filter((k) => prefs[k].weight).length;
-          return (
-            <section key={name}>
+      <div className="prefTools">
+        <div className="level" role="group" aria-label="Show preferences">
+          <button aria-pressed={!all} onClick={() => change(false)}>
+            Active <small>{active.length}</small>
+          </button>
+          <button aria-pressed={all} onClick={() => change(true)}>
+            All filters <small>{keys.length}</small>
+          </button>
+        </div>
+        {all ? (
+          <div className="filterSearch">
+            <Search size={16} />
+            <input
+              type="text"
+              enterKeyHint="done"
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.currentTarget.blur();
+                if (event.key === "Escape") search("");
+              }}
+              aria-label="Find a filter"
+              placeholder="Search filters, e.g. rent or snow"
+              value={query}
+              onChange={(e) => {
+                search(e.target.value);
+                scroll.current?.scrollTo(0, 0);
+              }}
+            />
+            {query && (
               <button
-                className="groupTitle"
-                aria-expanded={open}
-                onClick={() =>
-                  expand(
-                    open
-                      ? expanded.filter((v) => v !== name)
-                      : [...expanded, name],
-                  )
-                }
+                aria-label="Clear filter search"
+                onClick={() => search("")}
               >
-                {name}
-                {!!count && <small>{count}</small>}
-                <ChevronDown size={17} className={open ? "rotate-180" : ""} />
+                <X size={15} />
               </button>
-              {open && (
-                <div className="filters priorities">
-                  {list.map((k) => (
-                    <Filter key={k} k={k} />
-                  ))}
-                </div>
-              )}
-            </section>
-          );
-        })}
+            )}
+          </div>
+        ) : beforeReset && prefs === defaults && beforeReset !== defaults ? (
+          <div className="undoLine" role="status">
+            Preferences reset
+            <button
+              onClick={() => {
+                update({ prefs: beforeReset });
+                restore(null);
+              }}
+            >
+              <Undo2 size={14} />
+              Undo
+            </button>
+          </div>
+        ) : removed && !prefs[removed].weight ? (
+          <div className="undoLine" role="status">
+            <span>{metrics[removed][0]} off</span>
+            <button
+              onClick={() => {
+                set(removed, { weight: prefs[removed].lastWeight || 2 });
+                remember(null);
+              }}
+            >
+              <Undo2 size={14} /> Undo
+            </button>
+          </div>
+        ) : (
+          <p>Select a filter to adjust its goal or importance.</p>
+        )}
+      </div>
+      <div className="scroll picks" ref={scroll} key={String(all)}>
+        {!all && <div className="priorities">{active.map(row)}</div>}
+        {all &&
+          categories.map((category) => {
+            const entries = matching.filter((k) => metrics[k][1] === category);
+            return (
+              entries.length > 0 && (
+                <section key={category}>
+                  <h3 className="groupTitle">{category}</h3>
+                  <div className="priorities">{entries.map(row)}</div>
+                </section>
+              )
+            );
+          })}
+        {all && !matching.length && (
+          <div className="empty">
+            No filters found.
+            <button className="how" onClick={() => search("")}>
+              Show all filters
+            </button>
+          </div>
+        )}
+        {!all && (
+          <>
+            {!active.length && (
+              <div className="empty">
+                Choose a filter to start ranking places.
+              </div>
+            )}
+            <button className="browse" onClick={() => change(true)}>
+              <Search size={15} />
+              Browse all filters <ChevronRight size={15} />
+            </button>
+          </>
+        )}
         <button className="how" onClick={about}>
           How scoring works <ChevronRight size={16} />
         </button>

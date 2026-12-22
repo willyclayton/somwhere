@@ -1,5 +1,12 @@
 "use client";
-import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import {
+  useState,
+  useEffect,
+  useMemo,
+  useRef,
+  useCallback,
+  useDeferredValue,
+} from "react";
 import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import {
@@ -11,7 +18,9 @@ import {
   ListOrdered,
   X,
   Copy,
-  ChartNoAxesColumn,
+  Map as MapIcon,
+  CircleHelp,
+  ChevronRight,
   Info,
 } from "lucide-react";
 import { prepare, type Atlas } from "./geo";
@@ -36,7 +45,7 @@ import {
 import { buildIndex, kind, levelName } from "./local";
 import MapView from "./Map";
 import Preferences from "./Preferences";
-import Results, { Save } from "./Results";
+import Results, { Save, StateIcon } from "./Results";
 const Nearby = dynamic(() => import("./Nearby"), { ssr: false });
 function SearchBar() {
   const { places, towns, index } = useStore();
@@ -60,7 +69,8 @@ function SearchBar() {
   }, []);
   const lookup = useMemo(() => new Map(places.map((p) => [p.id, p])), [places]);
   const options = useMemo(() => {
-    const q = query.trim().replaceAll(",", "").toLowerCase();
+    const q = query.trim().toLowerCase().replace(/[, ]+/g, " ");
+    const first = q.split(" ")[0];
     if (!q) return [];
     const counties = places.filter(
       (p) =>
@@ -71,7 +81,7 @@ function SearchBar() {
     for (const [i, [name, id]] of towns.entries()) {
       const p = lookup.get(id)!;
       if (
-        name.toLowerCase().startsWith(q.split(" ")[0]) &&
+        name.toLowerCase().startsWith(first) &&
         ((name + " " + p.state).toLowerCase().startsWith(q) ||
           (name + " " + p.region).toLowerCase().startsWith(q))
       )
@@ -110,7 +120,14 @@ function SearchBar() {
       <input
         ref={ref}
         aria-label="Search counties, cities and ZIP codes"
-        placeholder="Search city, county, or ZIP code"
+        role="combobox"
+        aria-controls="place-options"
+        aria-autocomplete="list"
+        aria-expanded={focus && !!query && !!options.length}
+        aria-activedescendant={
+          focus && options[idx] ? "option-" + idx : undefined
+        }
+        placeholder="Search for a city, county or ZIP code"
         value={query}
         onChange={(e) => {
           set(e.target.value);
@@ -133,6 +150,12 @@ function SearchBar() {
             );
           }
           if (e.key === "Enter") choose(options[idx]);
+          if (e.key.startsWith("Arrow"))
+            requestAnimationFrame(() =>
+              document
+                .querySelector(".suggestions .highlight")
+                ?.scrollIntoView({ block: "nearest" }),
+            );
         }}
       />
       {query ? (
@@ -145,11 +168,18 @@ function SearchBar() {
       {focus && query && (
         <div
           className="float suggestions"
+          id="place-options"
+          role="listbox"
+          aria-label="Place suggestions"
           onMouseDown={(e) => e.preventDefault()}
         >
           {options.map(({ p, title }, i) => (
             <button
               key={i}
+              role="option"
+              aria-selected={i === idx}
+              id={"option-" + i}
+              tabIndex={-1}
               className={i === idx ? "highlight" : ""}
               onClick={() => choose(options[i])}
             >
@@ -177,12 +207,7 @@ function SearchBar() {
 function About() {
   return (
     <div className="about">
-      <h2>How Somewhere works</h2>
-      <p>
-        Find where you belong. Use the switches to choose priorities. Select a
-        priority to change its goal or importance, or to make it a dealbreaker.
-        Open any result for its scorecard.
-      </p>
+      <h2>Scoring &amp; data</h2>
       <h4>Match score</h4>
       <p>
         Meeting a minimum or maximum, hitting a target or staying in range earns
@@ -416,15 +441,19 @@ export default function Home() {
     if (modal) dialog.current?.showModal();
     else dialog.current?.close();
   }, [modal]);
+  const scoringPrefs = useDeferredValue(prefs);
   const ranked = useMemo(() => {
-    const results = new Map(places.map((p) => [p.id, evaluate(p, prefs)]));
+    const results = new Map(
+      places.map((p) => [p.id, evaluate(p, scoringPrefs)]),
+    );
     if (!index) return { results, candidates: [] };
     const candidates = index.eligible[level].map((id) => {
-      if (!results.has(id)) results.set(id, evaluate(index.get(id), prefs));
+      if (!results.has(id))
+        results.set(id, evaluate(index.get(id), scoringPrefs));
       return results.get(id)!;
     });
     return { results, candidates };
-  }, [index, level, places, prefs]);
+  }, [index, level, places, scoringPrefs]);
   const list = useMemo(
     () => rank(ranked.candidates, sort, diverse),
     [ranked, sort, diverse],
@@ -435,10 +464,46 @@ export default function Home() {
     );
     if (!extras.length) return ranked.results;
     const all = new Map(ranked.results);
-    for (const id of extras) all.set(id, evaluate(index!.get(id), prefs));
+    for (const id of extras)
+      all.set(id, evaluate(index!.get(id), scoringPrefs));
     return all;
-  }, [index, ranked, prefs, saved, selected]);
+  }, [index, ranked, scoringPrefs, saved, selected]);
+  const filters = useRef<{ browse: () => void }>(null);
+  const mapControls = useRef<{ reset: () => void }>(null);
   const about = () => show("about");
+  const activeCount = keys.filter((k) => prefs[k].weight).length;
+  const first = list[0];
+  function navigate(to: "prefs" | "saved" | "results" | null) {
+    show("");
+    if (to === "prefs" && !narrow()) {
+      update({ left: true });
+    } else {
+      update({ panel: to, selected: "", focus: null, right: true });
+    }
+  }
+  useEffect(() => {
+    function escape(e: KeyboardEvent) {
+      if (
+        e.key !== "Escape" ||
+        e.defaultPrevented ||
+        dialog.current?.open ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLSelectElement
+      )
+        return;
+      const current = useStore.getState();
+      if (current.panel === "detail") {
+        update({ panel: current.returnTo, focus: null, selected: "" });
+      } else if (narrow() || current.panel === "saved")
+        update({
+          panel: narrow() ? null : "results",
+          focus: null,
+          selected: "",
+        });
+    }
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, []);
   const close = useCallback(() => show(""), []);
   return (
     <main
@@ -458,23 +523,23 @@ export default function Home() {
                 "/icon.svg)",
             }}
           />
-          Somewhere
+          <h1>Somewhere</h1>
         </div>
         <SearchBar />
         <nav>
           <button
-            className="saved"
+            className="guideLink"
+            aria-label="How it works"
+            onClick={() => show("guide")}
+          >
+            <CircleHelp size={17} /> <span>How it works</span>
+          </button>
+          <button
+            className="saved desk"
             aria-label="Saved places"
+            aria-pressed={panel === "saved" && right}
             onClick={() =>
-              update({
-                right: true,
-                panel:
-                  panel === "saved" && right
-                    ? narrow()
-                      ? null
-                      : "results"
-                    : "saved",
-              })
+              navigate(panel === "saved" && right ? "results" : "saved")
             }
           >
             <Bookmark size={17} />
@@ -493,7 +558,12 @@ export default function Home() {
       </header>
       <div className="mapbox">
         {atlas ? (
-          <MapView atlas={atlas} results={results} pins={list} />
+          <MapView
+            controls={mapControls}
+            atlas={atlas}
+            results={results}
+            pins={list}
+          />
         ) : (
           <div className="loading">
             {error ? (
@@ -505,6 +575,37 @@ export default function Home() {
             )}
           </div>
         )}
+        {!panel && atlas && (
+          <div className="mobile bestPreview">
+            {first ? (
+              <button onClick={() => openPlace(first.place)}>
+                <div className="stamp">
+                  <StateIcon place={first.place} atlas={atlas} />
+                  <small>1</small>
+                </div>
+                <div>
+                  <small>
+                    {sort === "match" ? "Top match" : "First result"} ·{" "}
+                    {first.score}%
+                  </small>
+                  <h3>
+                    {first.place.name}, {first.place.state}
+                  </h3>
+                </div>
+                <ChevronRight size={18} />
+              </button>
+            ) : (
+              <button
+                onClick={() => {
+                  navigate("prefs");
+                  filters.current?.browse();
+                }}
+              >
+                No matches · Edit preferences <ChevronRight size={16} />
+              </button>
+            )}
+          </div>
+        )}
         <button aria-label="About the data" className="credit" onClick={about}>
           <Info size={12} /> US Census · NOAA · Natural Earth
         </button>
@@ -513,7 +614,7 @@ export default function Home() {
         className={"float left " + (panel === "prefs" ? "reveal" : "")}
         aria-label="Preferences"
       >
-        <Preferences about={about} />
+        <Preferences ref={filters} about={about} />
       </aside>
       {!left && (
         <button
@@ -555,17 +656,28 @@ export default function Home() {
           Top matches
         </button>
       )}
-      <div className="mobile dock">
-        <button onClick={() => update({ panel: "prefs" })}>
-          <SlidersHorizontal size={17} />
-          Preferences
+      <div className="mobile dock" role="navigation" aria-label="Explore">
+        <button aria-pressed={panel === null} onClick={() => navigate(null)}>
+          <MapIcon /> Map
         </button>
         <button
-          className="primary"
-          onClick={() => update({ panel: "results" })}
+          aria-pressed={panel === "prefs"}
+          onClick={() => navigate("prefs")}
         >
-          <ChartNoAxesColumn size={17} />
-          Top matches
+          <SlidersHorizontal /> Preferences
+          {activeCount > 0 && <small>{activeCount}</small>}
+        </button>
+        <button
+          aria-pressed={panel === "results" || panel === "detail"}
+          onClick={() => navigate("results")}
+        >
+          <ListOrdered /> Matches
+        </button>
+        <button
+          aria-pressed={panel === "saved"}
+          onClick={() => navigate("saved")}
+        >
+          <Bookmark fill={saved.length ? "currentColor" : "none"} /> Saved
         </button>
       </div>
       {toast && (
@@ -581,6 +693,17 @@ export default function Home() {
       <dialog
         ref={dialog}
         className={modal}
+        aria-label={
+          modal === "guide"
+            ? "How it works"
+            : modal === "about"
+              ? "Scoring and data"
+              : modal === "share"
+                ? "Share preferences"
+                : modal === "all"
+                  ? "All matches"
+                  : "Nearby towns"
+        }
         onCancel={close}
         onClick={(e) => {
           if (e.target === dialog.current) close();
@@ -594,6 +717,76 @@ export default function Home() {
           >
             <X />
           </button>
+          {modal === "guide" && (
+            <div className="guideContent">
+              <h2>How Somewhere works</h2>
+              <p>Find places to live based on what matters to you.</p>
+              <button
+                onClick={() => {
+                  navigate("prefs");
+                  filters.current?.browse();
+                }}
+              >
+                <SlidersHorizontal />
+                <span>
+                  <b>Choose your preferences</b>Search all filters. Select one
+                  to set a goal, change its importance or make it a dealbreaker.
+                </span>
+                <ChevronRight />
+              </button>
+              <button
+                onClick={() => {
+                  show("");
+                  update({
+                    focus: null,
+                    selected: "",
+                    panel: narrow() ? null : "results",
+                    right: true,
+                    layer: "match",
+                    markers: true,
+                  });
+                  mapControls.current?.reset();
+                }}
+              >
+                <MapIcon />
+                <span>
+                  <b>Read the map</b>Greener counties are stronger matches.
+                  Numbered pins correspond to the ranked list. Select a county
+                  or pin for its scorecard.
+                </span>
+                <ChevronRight />
+              </button>
+              <button
+                onClick={() => {
+                  navigate("results");
+                  requestAnimationFrame(() => {
+                    if (!narrow())
+                      document
+                        .querySelector<HTMLButtonElement>(".cards .card")
+                        ?.focus();
+                  });
+                }}
+              >
+                <ListOrdered />
+                <span>
+                  <b>Explore your matches</b>Switch between towns, ZIP areas and
+                  counties. Turn off One per state to see more nearby options.
+                </span>
+                <ChevronRight />
+              </button>
+              <button onClick={() => navigate("saved")}>
+                <Bookmark />
+                <span>
+                  <b>Save a shortlist</b>Bookmark places to revisit here on this
+                  device.
+                </span>
+                <ChevronRight />
+              </button>
+              <button className="how" onClick={about}>
+                How scores are calculated <ChevronRight size={15} />
+              </button>
+            </div>
+          )}
           {modal === "about" && <About />}
           {modal === "share" && (
             <>

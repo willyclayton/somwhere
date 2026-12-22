@@ -23,4 +23,8 @@ The export joins all 3,144 geographies, including 3,128 with NOAA monthly record
 - Load the compressed inputs once. Cache local facts by ID, score the selected list and the county map in the browser, and score smaller places when opened. Town and ZIP lists start at 10,000 residents. The default view takes the best match per state. Map pins use list positions and map polygons retain their county values.
 - Shipped 23 adjustable criteria, including the eight-priority starting profile. Ranked cards, full table rows, search, saved places and map labels in the regional view lead to scorecards. Each explains strength, trade-off, coverage, effective weights, points and scope. Local comparisons show nearby housing costs.
 
+### Navigation and discovery
+
+The first screen now separates active preferences from all 23 searchable filters, labels scorecards and sorting, and links desktop card hover and keyboard focus to the map. The optional guide opens each main task. Mobile navigation stays available while users edit preferences, browse matches, or review a scorecard. Browser coverage includes guide links, filter search, undo, sorting and direct mobile navigation.
+
 Tracts, stop-level headways, driving times, measured icing, satellite imagery, additional data categories, radar comparisons, couples, natural language, similarity, hidden gems and automated updates remain planned. See data/README.md for source-specific gaps.

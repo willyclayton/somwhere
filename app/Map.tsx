@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useImperativeHandle,
+  type Ref,
+} from "react";
 import { zoom, zoomIdentity, type ZoomTransform } from "d3-zoom";
 import { select } from "d3-selection";
 import {
@@ -17,6 +23,7 @@ import { coords, mainland, projection, type Atlas } from "./geo";
 import { color, colors, format, keys, metrics, type Result } from "./score";
 import {
   narrow,
+  preview,
   openPlace,
   overview,
   update,
@@ -195,6 +202,53 @@ function setup(
       return true;
     }
     markers = [];
+    const highlighted = !narrow() && results.get(preview.getState());
+    if (highlighted) {
+      const { place, score } = highlighted;
+      const [u, v] = current.apply(coords(place));
+      const title =
+        place.name +
+        ", " +
+        place.state +
+        (score == null ? "" : " · " + score + "%");
+      ctx.save();
+      ctx.font = '600 13px "Inter Variable",sans-serif';
+      const boxWidth = ctx.measureText(title).width + 24;
+      const { left, right } = useStore.getState();
+      const margin =
+        (parseFloat(getComputedStyle(canvas).getPropertyValue("--side")) ||
+          300) + 30;
+      const mid = Math.max(
+        (left ? margin : 10) + boxWidth / 2,
+        Math.min(u, w - boxWidth / 2 - (right ? margin : 10)),
+      );
+      const y = v < 110 ? v + 34 : v - 34;
+      if (
+        u >= (left ? margin - 12 : 0) &&
+        u <= w - (right ? margin - 12 : 0) &&
+        v >= 0 &&
+        v <= h
+      ) {
+        ctx.fillStyle = "#064733";
+        ctx.shadowColor = "#0a302c45";
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.roundRect(mid - boxWidth / 2, y - 17, boxWidth, 34, 10);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(u, v, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "white";
+        ctx.stroke();
+        ctx.shadowColor = "transparent";
+        ctx.fillStyle = "white";
+        ctx.fillText(title, mid, y);
+        taken.push([mid, y, boxWidth + 15, 40], [u, v, 30, 28]);
+        markers.push({ x: u, y: v, id: place.id });
+      }
+      ctx.restore();
+    }
     const picked = results.get(selected)?.place;
     if (picked?.parent) {
       const [u, v] = current.apply(coords(picked));
@@ -358,15 +412,25 @@ function setup(
       r = !narrow() && right ? panel + 22 : 0;
     const width = w - l - r;
     const sheet = narrow() && useStore.getState().panel;
-    const height = sheet ? h - window.innerHeight * 0.53 : h;
-    base = Math.min((width - 26) / 840, (height - (sheet ? 30 : 140)) / 505);
-    if (base < 0.25) base = 0.25;
+    const sheetHeight = sheet
+      ? (document.querySelector("aside")?.offsetHeight ?? 0)
+      : 0;
+    const top = sheet ? 22 : narrow() ? 62 : 55;
+    const bottom = sheet
+      ? 0
+      : narrow()
+        ? window.innerHeight > 700
+          ? 198
+          : 90
+        : 85;
+    const height = Math.max(0, h - sheetHeight - top - bottom);
+    base = Math.max(0.12, Math.min((width - 26) / 840, (height - 20) / 505));
     behavior.scaleExtent([base * 0.72, base * 76]);
     const k = focus ? Math.min(16, Math.max(5, base * 10)) : base;
     const [x, y] = focus ? coords(focus) : [470, 323];
     fly(
       zoomIdentity
-        .translate(l + width / 2 - x * k, height * 0.49 - y * k)
+        .translate(l + width / 2 - x * k, top + height * 0.49 - y * k)
         .scale(k),
       instant,
     );
@@ -380,6 +444,7 @@ function setup(
     position(true);
   });
   resize.observe(canvas);
+  const clearPreview = preview.subscribe(drawSoon);
   const unsub = useStore.subscribe((st, prev) => {
     if (
       (narrow() && !!st.panel !== !!prev.panel) ||
@@ -423,6 +488,7 @@ function setup(
     },
     destroy() {
       unsub();
+      clearPreview();
       resize.disconnect();
       cancelAnimationFrame(anim);
       cancelAnimationFrame(frame);
@@ -432,12 +498,31 @@ function setup(
   };
 }
 
-export default function MapView({ atlas, results, pins }: Data) {
+export default function MapView({
+  atlas,
+  results,
+  pins,
+  controls,
+}: Data & { controls: Ref<{ reset: () => void }> }) {
   const ref = useRef<HTMLCanvasElement>(null),
     api = useRef<ReturnType<typeof setup> | null>(null);
+  useImperativeHandle(controls, () => ({ reset: () => api.current?.reset() }));
   const [hover, setHover] = useState<Hover | null>(null);
   const [menu, toggle] = useState(false);
-  const { layer, prefs, dark, markers } = useStore();
+  const { layer, prefs, dark, markers, level } = useStore();
+  const layerButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    function dismiss(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        toggle(false);
+        layerButton.current?.focus();
+      }
+    }
+    document.addEventListener("keydown", dismiss);
+    return () => document.removeEventListener("keydown", dismiss);
+  }, [menu]);
   useEffect(() => {
     if (!api.current)
       api.current = setup(ref.current!, { atlas, results, pins }, setHover);
@@ -491,24 +576,28 @@ export default function MapView({ atlas, results, pins }: Data) {
               : getScore(r, layer) + "% match"}
         </div>
       )}
+      {menu && (
+        <button
+          className="layerDismiss"
+          aria-label="Close map menu"
+          onClick={() => toggle(false)}
+        />
+      )}
       <div className="layer">
         <button
           className="float pill"
+          ref={layerButton}
           aria-expanded={menu}
           onClick={() => toggle(!menu)}
         >
           <Layers size={17} />
-          {layer === "match" ? "County match" : metrics[layer][0]}
+          {layer === "match" ? "Map layers" : metrics[layer][0]}
           <ChevronDown size={15} />
         </button>
         {menu && (
           <>
-            <button
-              aria-label="Close map menu"
-              className="fixed inset-0"
-              onClick={() => toggle(false)}
-            />
             <div className="float menu">
+              <h4>Color counties by</h4>
               {(
                 ["match", ...keys.filter((k) => prefs[k].weight)] as Layer[]
               ).map((k) => (
@@ -568,7 +657,9 @@ export default function MapView({ atlas, results, pins }: Data) {
       <div className="float legend">
         <div className="flex items-center justify-between">
           <b>
-            {layer === "match" ? "Match score" : metrics[layer][0] + " match"}
+            {layer === "match"
+              ? "County match %"
+              : metrics[layer][0] + " match %"}
           </b>
           <span>
             {layer === "match" &&
@@ -590,6 +681,22 @@ export default function MapView({ atlas, results, pins }: Data) {
             </span>
           ))}
         </div>
+        {layer === "match" && markers && pins.length > 0 && (
+          <div className="pinKey">
+            <MapPin size={14} />
+            <span className="desk">
+              Numbered pins show top{" "}
+              {level === "town"
+                ? "towns"
+                : level === "zip"
+                  ? "ZIP areas"
+                  : "counties"}
+            </span>
+            <span className="mobile">
+              Tap a pin or county to open its scorecard
+            </span>
+          </div>
+        )}
       </div>
     </>
   );

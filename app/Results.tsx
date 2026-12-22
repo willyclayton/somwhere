@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import {
   Bookmark,
   House,
@@ -24,7 +24,14 @@ import {
   type Result,
   type Place,
 } from "./score";
-import { useStore, openPlace, narrow, update, type Layer } from "./store";
+import {
+  useStore,
+  preview,
+  openPlace,
+  narrow,
+  update,
+  type Layer,
+} from "./store";
 
 export function Save({ id }: { id: string }) {
   const saved = useStore((s) => s.saved.includes(id)),
@@ -41,7 +48,7 @@ export function Save({ id }: { id: string }) {
     </button>
   );
 }
-function StateIcon({ place, atlas }: { place: Place; atlas: Atlas }) {
+export function StateIcon({ place, atlas }: { place: Place; atlas: Atlas }) {
   const { d, view } = atlas.stateShapes[(place.parent ?? place.id).slice(0, 2)];
   const [x, y] = coords(place);
   return (
@@ -111,9 +118,24 @@ function locationHint(p: Place) {
 function Card({ r, i, atlas }: { r: Result; i: number; atlas: Atlas }) {
   const p = r.place;
   const { best, worst } = why(r);
+  useEffect(
+    () => () => {
+      if (preview.getState() === p.id) preview.setState("");
+    },
+    [p.id],
+  );
   return (
     <article>
-      <button className="card" onClick={() => openPlace(p)}>
+      <button
+        className="card"
+        onClick={() => openPlace(p)}
+        onPointerEnter={(e) => {
+          if (e.pointerType === "mouse") preview.setState(p.id);
+        }}
+        onPointerLeave={() => preview.setState("")}
+        onFocus={() => preview.setState(p.id)}
+        onBlur={() => preview.setState("")}
+      >
         <div className="cardtop">
           <div className="stamp">
             <StateIcon place={p} atlas={atlas} />
@@ -135,27 +157,26 @@ function Card({ r, i, atlas }: { r: Result; i: number; atlas: Atlas }) {
                 : r.score + "% match"}
           </strong>
           <span>
-            <House />
-            {format("home", p.home, true)}
+            Home <b>{format("home", p.home, true)}</b>
           </span>
           <span>
-            <KeyRound />
-            {format("rent", p.rent)}
+            Rent <b>{format("rent", p.rent)}</b>
           </span>
         </div>
         <div className="openWhy">
           <span>
             {best.length
-              ? "Strong fit · " +
-                highlight(
+              ? highlight(
                   p,
                   best.find((k) => k !== "home" && k !== "rent") ?? best[0],
                 )
               : worst
                 ? "Trade-off · " + metrics[worst][0]
-                : "View scorecard"}
+                : ""}
           </span>
-          <ChevronRight size={15} />
+          <b>
+            Scorecard <ChevronRight size={14} />
+          </b>
         </div>
       </button>
       <Save id={p.id} />
@@ -257,7 +278,12 @@ function Detail({
           <X />
         </button>
       </div>
-      <div className="scroll detail" key={p.id}>
+      <div
+        className="scroll detail"
+        key={p.id}
+        tabIndex={-1}
+        aria-label={p.name + " scorecard"}
+      >
         <h2>
           {p.name}, {p.state}
         </h2>
@@ -488,7 +514,7 @@ export default function Results({
   nearby: () => void;
   all: () => void;
 }) {
-  const { panel, saved, selected, sort, diverse, level } = useStore();
+  const { panel, saved, selected, sort, diverse, level, returnTo } = useStore();
   const [show, toggle] = useState(false);
   const [previous, setPrevious] = useState({ source: "results", scroll: 0 });
   const listKey = [panel, sort, diverse, level].join("-");
@@ -504,7 +530,7 @@ export default function Results({
     ? saved.map((id) => results.get(id)).filter((r): r is Result => !!r)
     : list.slice(0, 20);
   if (panel === "detail" && results.has(selected)) {
-    const source = previous.source.startsWith("saved-") ? "saved" : "results";
+    const source = returnTo;
     return (
       <Detail
         key={selected}
@@ -529,21 +555,29 @@ export default function Results({
             <ArrowLeft />
           </button>
         )}
-        <h2>{bookmarks ? "Saved places" : "Top matches"}</h2>
+        <h2>
+          {bookmarks
+            ? "Saved places"
+            : sort === "match"
+              ? "Top matches"
+              : "Matches"}
+        </h2>
         {!bookmarks && (
           <button
-            className="icon"
+            className="sortButton"
             aria-label="Sort results"
-            title="Sort and diversify"
+            title="Sort results"
             aria-expanded={show}
             onClick={() => toggle(!show)}
           >
-            <ArrowDownWideNarrow />
+            <ArrowDownWideNarrow size={15} />
+            {sort === "match" ? "Sort" : metrics[sort][0]}
           </button>
         )}
         <button
           className="icon"
           aria-label="Hide results"
+          title="Hide results"
           onClick={() => update(narrow() ? { panel: null } : { right: false })}
         >
           <ChevronsRight className="desk" />
@@ -590,7 +624,10 @@ export default function Results({
             Sort by
             <select
               value={sort}
-              onChange={(e) => update({ sort: e.target.value as Layer })}
+              onChange={(e) => {
+                update({ sort: e.target.value as Layer });
+                toggle(false);
+              }}
             >
               <option value="match">Match score</option>
               {keys.map((k) => (
@@ -620,13 +657,40 @@ export default function Results({
         ))}
         {!cards.length && (
           <div className="empty">
-            {bookmarks
-              ? "Use the bookmark on any place to save it here."
-              : "No complete matches. Enable a preference or relax a dealbreaker."}
+            {bookmarks ? (
+              <>
+                <Bookmark size={28} />
+                <h3>Start your shortlist</h3>
+                <p>
+                  Use the bookmark beside any place to save it on this device.
+                </p>
+                <button
+                  className="outline"
+                  onClick={() => update({ panel: "results" })}
+                >
+                  Explore matches
+                </button>
+              </>
+            ) : (
+              <>
+                <h3>No matches yet</h3>
+                <p>
+                  Enable a preference or relax a dealbreaker to see more places.
+                </p>
+                <button
+                  className="outline"
+                  onClick={() =>
+                    update(narrow() ? { panel: "prefs" } : { left: true })
+                  }
+                >
+                  Edit preferences
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>
-      {!bookmarks && (
+      {!bookmarks && list.length > 0 && (
         <div className="foot">
           <button className="outline" onClick={all}>
             View all {list.length.toLocaleString("en-US")} matches{" "}
