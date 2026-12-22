@@ -1,0 +1,70 @@
+{
+  "air.csv": [
+    "https://davidmegginson.github.io/ourairports-data/airports.csv",
+    "8de02b2b84e2188775173fc6b12e6efcc0a9f0266101df4171c5a2078d452f96"
+  ],
+  "b01003.dat": [
+    "https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/data/5YRData/acsdt5y2023-b01003.dat",
+    "24ae3f523b4c54332ce0a71ba534569685a8a729056f975915d860d1eb943565"
+  ],
+  "b25077.dat": [
+    "https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/data/5YRData/acsdt5y2023-b25077.dat",
+    "302d57367033bd13b824c8d658cd3ef98819adb366d9ddd4c3861a9707eb734c"
+  ],
+  "b25064.dat": [
+    "https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/data/5YRData/acsdt5y2023-b25064.dat",
+    "8b887d1e102916ef12718e51a29ae303a562a1d7ac545756bfb6a76e3d7b96b7"
+  ],
+  "b19013.dat": [
+    "https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/data/5YRData/acsdt5y2023-b19013.dat",
+    "c9007017b7bb29ba758c77612ec9a4a0b897a4ed931d527754629866f580a110"
+  ],
+  "b08013.dat": [
+    "https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/data/5YRData/acsdt5y2023-b08013.dat",
+    "048b722b3e89329098e920b836d61d267a5aac8dd6ad8d980d85f85acadad55e"
+  ],
+  "b08303.dat": [
+    "https://www2.census.gov/programs-surveys/acs/summary_file/2023/table-based-SF/data/5YRData/acsdt5y2023-b08303.dat",
+    "8dc1b696d93c28a684784281211cf4e5011f01d9ca84694df2d7fb3b4ad84f51"
+  ],
+  "clim": [
+    "https://www.ncei.noaa.gov/pub/data/cirs/climdiv/",
+    "326a464dccca6c9ee7a36edf64acfa7dbdab19d293405f87b81cc46d86d600a7"
+  ],
+  "tmax": [
+    "https://www.ncei.noaa.gov/pub/data/cirs/climdiv/climdiv-norm-tmaxcy-v1.0.0-20261207",
+    "e951303ae30b25cc4c5193c3dbde59c86010d231eb6ca00c122a3c397100cf4c"
+  ],
+  "tmin": [
+    "https://www.ncei.noaa.gov/pub/data/cirs/climdiv/climdiv-norm-tmincy-v1.0.0-20261207",
+    "d2714f02b92f8d63e01761548286a149830c94af1c7bf265bb9d8dfb56560487"
+  ],
+  "pcpn": [
+    "https://www.ncei.noaa.gov/pub/data/cirs/climdiv/climdiv-norm-pcpncy-v1.0.0-20261207",
+    "63bc7dc7e47d0bd4608480771eb1f8a1f85b1987593ca91846d805899d420402"
+  ],
+  "cb.zip": [
+    "https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_county_500k.zip",
+    "99d6597b1fc7767deef62e01d28d8b5dcbd578e151855f7dc0d173cbf5bf0868"
+  ],
+  "places.zip": [
+    "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2023_Gazetteer/2023_Gaz_place_national.zip",
+    "3c8b23c0dcdb15c0ebd16fee7373e032466e6b585650aa219bc1bee5ac8bd58f"
+  ],
+  "zip.zip": [
+    "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2023_Gazetteer/2023_Gaz_zcta_national.zip",
+    "75191ab2d3df4b668fb511d2726d97c521d6d1ff555725704a5d9bb3bc2077ce"
+  ],
+  "world.zip": [
+    "https://naturalearth.s3.amazonaws.com/50m_cultural/ne_50m_admin_0_countries.zip",
+    "5fed433373581fa648920435f937d95f2d3c0200e067409c6478dcdf1b853139"
+  ],
+  "provinces.zip": [
+    "https://naturalearth.s3.amazonaws.com/50m_cultural/ne_50m_admin_1_states_provinces.zip",
+    "61f79e6705e62a55d6bcf698394295a589af5e24a4b2684c6519dd35c1300bf6"
+  ],
+  "lakes.zip": [
+    "https://naturalearth.s3.amazonaws.com/50m_physical/ne_50m_lakes.zip",
+    "f28d42c286d96b57a17aac2cbeb432f8c65532c20063495711fbc64e24666df3"
+  ]
+}
